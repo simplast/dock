@@ -60,6 +60,8 @@ export function SettingsPanel({ open, onClose }: SettingsPanelProps) {
           >
             <option value="cursor">Cursor</option>
             <option value="vscode">VS Code</option>
+            <option value="finder">Finder</option>
+            <option value="terminal">Terminal</option>
           </select>
         </section>
 

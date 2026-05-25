@@ -1,4 +1,4 @@
-export type EditorType = "cursor" | "vscode";
+export type EditorType = "cursor" | "vscode" | "finder" | "terminal";
 
 export type Lane = {
   id: string;
@@ -17,7 +17,7 @@ export type ProjectCard = {
 };
 
 export type BoardState = {
-  schemaVersion: 2;
+  schemaVersion: 3;
   lanes: Lane[];
   cards: ProjectCard[];
 };
@@ -35,7 +35,7 @@ export function createId(): string {
 
 export function createDefaultBoard(): BoardState {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     lanes: [
       {
         id: createId(),
@@ -57,7 +57,7 @@ export function isBoardState(value: unknown): value is BoardState {
   if (!value || typeof value !== "object") return false;
   const board = value as BoardState;
   return (
-    board.schemaVersion === 2 &&
+    board.schemaVersion === 3 &&
     Array.isArray(board.lanes) &&
     Array.isArray(board.cards)
   );
@@ -66,7 +66,12 @@ export function isBoardState(value: unknown): value is BoardState {
 export function isAppSettings(value: unknown): value is AppSettings {
   if (!value || typeof value !== "object") return false;
   const settings = value as AppSettings;
-  return settings.defaultEditor === "cursor" || settings.defaultEditor === "vscode";
+  return (
+    settings.defaultEditor === "cursor" ||
+    settings.defaultEditor === "vscode" ||
+    settings.defaultEditor === "finder" ||
+    settings.defaultEditor === "terminal"
+  );
 }
 
 export function normalizeOrders<T extends { order: number }>(items: T[]): T[] {
@@ -81,7 +86,8 @@ export function isAbsolutePath(path: string): boolean {
 }
 
 export function normalizeEditor(value: unknown, fallback: EditorType = "cursor"): EditorType {
-  return value === "vscode" ? "vscode" : fallback;
+  if (value === "vscode" || value === "finder" || value === "terminal") return value;
+  return fallback;
 }
 
 export class BoardImportError extends Error {
@@ -94,13 +100,17 @@ export class BoardImportError extends Error {
 type LegacyBoard = {
   schemaVersion?: number;
   lanes: Lane[];
-  cards: Array<
-    ProjectCard & {
-      openMode?: string;
-      customCommand?: string;
-      editor?: string;
-    }
-  >;
+  cards: Array<{
+    id: string;
+    laneId: string;
+    order: number;
+    name: string;
+    path: string;
+    editor?: string;
+    color?: string;
+    openMode?: string;
+    customCommand?: string;
+  }>;
 };
 
 function isNonEmptyString(value: unknown): value is string {
@@ -164,6 +174,15 @@ function validateCard(card: unknown, index: number, schemaVersion: number): void
     if (item.editor !== "cursor" && item.editor !== "vscode") {
       throw new BoardImportError(`Card at index ${index} has an invalid editor`);
     }
+  } else if (schemaVersion === 3) {
+    if (
+      item.editor !== "cursor" &&
+      item.editor !== "vscode" &&
+      item.editor !== "finder" &&
+      item.editor !== "terminal"
+    ) {
+      throw new BoardImportError(`Card at index ${index} has an invalid editor`);
+    }
   } else if (!isLegacyEditor(item.editor)) {
     throw new BoardImportError(`Card at index ${index} has an invalid editor`);
   }
@@ -187,8 +206,8 @@ export function validateBoardPayload(parsed: unknown): LegacyBoard {
   }
 
   const schemaVersion = board.schemaVersion;
-  if (schemaVersion !== undefined && schemaVersion !== 1 && schemaVersion !== 2) {
-    throw new BoardImportError("Board schemaVersion must be 1 or 2");
+  if (schemaVersion !== undefined && schemaVersion !== 1 && schemaVersion !== 2 && schemaVersion !== 3) {
+    throw new BoardImportError("Board schemaVersion must be 1, 2, or 3");
   }
 
   const version = schemaVersion ?? 1;
@@ -210,12 +229,12 @@ export function migrateValidatedBoard(
   board: LegacyBoard,
   fallbackEditor: EditorType = "cursor"
 ): BoardState {
-  if (board.schemaVersion === 2 && isBoardState(board)) {
+  if (board.schemaVersion === 3 && isBoardState(board)) {
     return board;
   }
 
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     lanes: board.lanes,
     cards: board.cards.map((card) => ({
       id: card.id,

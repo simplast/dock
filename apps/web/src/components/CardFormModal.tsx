@@ -179,6 +179,8 @@ export function CardFormModal({
             >
               <option value="cursor">Cursor</option>
               <option value="vscode">VS Code</option>
+              <option value="finder">Finder</option>
+              <option value="terminal">Terminal</option>
             </select>
           </label>
 

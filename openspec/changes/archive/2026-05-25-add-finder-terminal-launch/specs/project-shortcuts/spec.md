@@ -41,9 +41,9 @@ The system SHALL open the configured launch target via URL scheme when the user 
 #### Scenario: Launch Finder from card
 
 - **WHEN** the user clicks a card with editor "finder" and path "/Users/dev/my-app"
-- **THEN** the system navigates to `file:///Users/dev/my-app`
+- **THEN** the system navigates to `dock-finder:///Users/dev/my-app`
 
 #### Scenario: Launch Terminal from card
 
 - **WHEN** the user clicks a card with editor "terminal" and path "/Users/dev/my-app"
-- **THEN** the system navigates to `dock-terminal://open/Users/dev/my-app`
+- **THEN** the system navigates to `dock-terminal:///Users/dev/my-app`

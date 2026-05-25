@@ -7,6 +7,9 @@
   "scripts": {
     "dev": "npm run dev -w web",
     "build": "npm run build -w web",
-    "start": "npm run preview -w web"
+    "start": "npm run preview -w web",
+    "build:handler": "tools/sync-handler-app.sh",
+    "install:handler": "tools/install-handler-app.sh",
+    "verify:schemes": "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -dump | grep -i \"bindings:\" | grep -E \"cursor:|vscode:|dock-terminal:|dock-finder:\""
   }
 }

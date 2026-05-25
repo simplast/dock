@@ -1,16 +1,27 @@
 # project-shortcuts Specification
 
 ## Purpose
-Project shortcut cards with metadata and click-to-launch behavior via editor URL schemes.
+Project shortcut cards with metadata and click-to-launch behavior via URL schemes.
+
 ## Requirements
 ### Requirement: User can create project shortcut cards
 
-The system SHALL allow the user to create a project shortcut card with a name, filesystem path, lane assignment, and editor preference (`cursor` or `vscode`).
+The system SHALL allow the user to create a project shortcut card with a name, filesystem path, lane assignment, and editor preference (`cursor`, `vscode`, `finder`, or `terminal`).
 
 #### Scenario: Create a valid project card
 
 - **WHEN** the user submits the add-shortcut form with name "My App", path "/Users/dev/my-app", lane "Active", and editor "cursor"
 - **THEN** a new card appears in the assigned lane with the given name
+
+#### Scenario: Create a Finder shortcut card
+
+- **WHEN** the user submits the add-shortcut form with editor "finder"
+- **THEN** a new card is created that launches Finder when clicked
+
+#### Scenario: Create a Terminal shortcut card
+
+- **WHEN** the user submits the add-shortcut form with editor "terminal"
+- **THEN** a new card is created that launches Terminal when clicked
 
 #### Scenario: Reject card with missing required fields
 
@@ -37,7 +48,7 @@ The system SHALL allow the user to delete a project shortcut card from the board
 
 ### Requirement: User can launch a project from a card
 
-The system SHALL open the configured editor via URL scheme when the user clicks a project card.
+The system SHALL open the configured launch target via URL scheme when the user clicks a project card.
 
 #### Scenario: Launch Cursor from card
 
@@ -48,6 +59,16 @@ The system SHALL open the configured editor via URL scheme when the user clicks 
 
 - **WHEN** the user clicks a card with editor "vscode" and path "/Users/dev/my-app"
 - **THEN** the system navigates to `vscode://file/Users/dev/my-app`
+
+#### Scenario: Launch Finder from card
+
+- **WHEN** the user clicks a card with editor "finder" and path "/Users/dev/my-app"
+- **THEN** the system navigates to `dock-finder:///Users/dev/my-app`
+
+#### Scenario: Launch Terminal from card
+
+- **WHEN** the user clicks a card with editor "terminal" and path "/Users/dev/my-app"
+- **THEN** the system navigates to `dock-terminal:///Users/dev/my-app`
 
 ### Requirement: Cards display visual identity
 
@@ -67,4 +88,3 @@ The system SHALL display each shortcut as a compact flat tile with its project n
 
 - **WHEN** the user hovers a tile or opens the edit modal for a card with path "/Users/dev/my-app"
 - **THEN** the full path is accessible via tooltip or the edit form
-
