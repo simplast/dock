@@ -1,0 +1,70 @@
+# lane-board Specification
+
+## Purpose
+TBD - created by archiving change developer-dashboard. Update Purpose after archive.
+## Requirements
+### Requirement: User can view lanes as columns
+
+The system SHALL display all lanes as horizontal columns on a single-page board. Each lane SHALL show its title and the project cards assigned to that lane, ordered top to bottom.
+
+#### Scenario: Board renders multiple lanes
+
+- **WHEN** the user opens the dashboard and saved lanes exist
+- **THEN** the system displays each lane as a column with its title and cards in order
+
+#### Scenario: Empty lane displays placeholder
+
+- **WHEN** a lane contains no project cards
+- **THEN** the system displays an empty-state placeholder within that lane column
+
+### Requirement: User can create and rename lanes
+
+The system SHALL allow the user to create new lanes and rename existing lanes. Each lane MUST have a unique identifier and a display title.
+
+#### Scenario: Create a new lane
+
+- **WHEN** the user adds a lane with title "Side Projects"
+- **THEN** a new lane column appears on the board with that title
+
+#### Scenario: Rename an existing lane
+
+- **WHEN** the user edits a lane title from "Active" to "In Progress"
+- **THEN** the lane column header updates to "In Progress"
+
+### Requirement: User can delete lanes
+
+The system SHALL allow the user to delete a lane. When a lane is deleted, cards in that lane MUST be moved to another lane or deleted according to user confirmation.
+
+#### Scenario: Delete empty lane
+
+- **WHEN** the user deletes a lane that contains no cards
+- **THEN** the lane is removed from the board
+
+#### Scenario: Delete lane with cards
+
+- **WHEN** the user deletes a lane that contains cards and confirms relocation
+- **THEN** the lane is removed and its cards are moved to the selected target lane
+
+### Requirement: User can reorder lanes
+
+The system SHALL allow the user to reorder lanes horizontally via drag-and-drop. Lane order MUST persist after page reload.
+
+#### Scenario: Drag lane to new position
+
+- **WHEN** the user drags a lane column to a new horizontal position and drops it
+- **THEN** the lane appears in the new position and the updated order is saved
+
+### Requirement: User can reorder and move cards across lanes
+
+The system SHALL allow the user to reorder project cards within a lane and move cards between lanes via drag-and-drop. Card order MUST persist after page reload.
+
+#### Scenario: Reorder card within lane
+
+- **WHEN** the user drags a card to a new vertical position within the same lane
+- **THEN** the card appears in the new position and the updated order is saved
+
+#### Scenario: Move card to another lane
+
+- **WHEN** the user drags a card from one lane and drops it into another lane
+- **THEN** the card appears in the target lane at the drop position and the updated assignment is saved
+
