@@ -8,8 +8,9 @@ The current Dock board uses heavy card chrome—dark filled backgrounds, thick b
 - **Hide secondary actions** (edit, delete, drag) behind hover/focus or a compact overflow menu so 20+ entries stay scannable
 - **Remove path from default tile view**; show path only in tooltip or edit modal
 - Slim down lane columns: lighter headers, reduced padding, subtle dividers instead of boxed columns
-- Introduce **semantic design tokens** (CSS variables) aligned with a flat minimal palette; support light and dark themes
+- Introduce **semantic design tokens** (CSS variables) aligned with a flat minimal palette; **default to light theme** (dark theme optional later via tokens)
 - Compact empty states and header chrome to maximize space for shortcuts
+- Apply token-based styling to modals and overlays (`CardFormModal`, `SettingsPanel`, `Toast`)
 - Preserve all existing behavior: drag-and-drop, lane management, editor URL launch (`cursor://file/...`), localStorage persistence
 
 ## Capabilities
@@ -25,6 +26,6 @@ The current Dock board uses heavy card chrome—dark filled backgrounds, thick b
 
 ## Impact
 
-- **Frontend components**: `ProjectCard.tsx`, `LaneColumn.tsx`, `Board.tsx`, `Header.tsx`, `index.css`
+- **Frontend components**: `ProjectCard.tsx`, `LaneColumn.tsx`, `Board.tsx`, `Header.tsx`, `CardFormModal.tsx`, `SettingsPanel.tsx`, `Toast.tsx`, `index.css`
 - **No data model or API changes** — board schema and launch logic unchanged
 - **No new dependencies** — styling and component structure only; continue using Tailwind CSS and existing `@dnd-kit` setup

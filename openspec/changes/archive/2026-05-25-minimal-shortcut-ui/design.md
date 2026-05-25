@@ -15,7 +15,7 @@ Design direction comes from ui-ux-pro-max **Flat Design** recommendations: no sh
 - Keep **primary click = launch editor** as the dominant affordance
 - Move edit, delete, and drag handles to hover/focus-revealed controls or a compact overflow menu
 - Slim lane columns: transparent/light dividers instead of boxed `#0f172a` panels
-- Introduce CSS custom properties for semantic colors (light + dark) so theming is consistent
+- Introduce CSS custom properties for semantic colors with **light theme as default**
 - Preserve drag-and-drop, lane CRUD, localStorage persistence, and URL-scheme launch unchanged
 
 **Non-Goals:**
@@ -24,7 +24,7 @@ Design direction comes from ui-ux-pro-max **Flat Design** recommendations: no sh
 - Adding search, filtering, or keyboard launcher (future enhancement)
 - Replacing lane board with a single grid (lanes remain the organizational model)
 - Icon picker or favicon detection per project
-- Light mode as default (dark remains default; tokens support both)
+- Settings toggle for dark mode in this change (tokens support it later)
 
 ## Decisions
 
@@ -70,21 +70,23 @@ Design direction comes from ui-ux-pro-max **Flat Design** recommendations: no sh
 
 ```css
 :root {
-  --color-background: #0b0f14;
+  color-scheme: light;
+  --color-background: #f8fafc;
   --color-surface: transparent;
-  --color-surface-hover: rgba(255, 255, 255, 0.04);
-  --color-foreground: #e5e7eb;
-  --color-muted: #94a3b8;
-  --color-border: rgba(255, 255, 255, 0.08);
+  --color-surface-raised: #ffffff;
+  --color-surface-hover: rgba(15, 23, 42, 0.04);
+  --color-foreground: #0f172a;
+  --color-muted: #64748b;
+  --color-border: #e2e8f0;
   --color-primary: #0d9488;
   --color-ring: #0d9488;
   --transition-ui: 150ms ease;
 }
 ```
 
-Use Tailwind arbitrary values or `@theme` mapping where practical. Dark mode stays default (`color-scheme: dark`).
+Use Tailwind arbitrary values referencing `var(--color-*)` across board, modals, and toast. Light theme is the default (`color-scheme: light`).
 
-**Rationale:** Aligns with ui-ux-pro-max token-driven theming; enables future light mode toggle without component rewrites.
+**Rationale:** Aligns with ui-ux-pro-max flat minimal palette and user preference for a light daily-driver UI; token structure allows a future dark-mode toggle without component rewrites.
 
 ### 6. Header minimization
 
@@ -124,15 +126,16 @@ Each tile ~40px + 4px gap → ~220px per lane content height for 5 items.
 
 Pure frontend restyle — no data migration.
 
-1. Update CSS tokens in `index.css`
+1. Update CSS tokens in `index.css` (light theme default)
 2. Refactor `ProjectCard.tsx` to row tile layout
 3. Refactor `LaneColumn.tsx` to divider-column layout
 4. Slim `Header.tsx` and `Board.tsx` chrome
-5. Manual QA with 20 seeded shortcuts across 4 lanes at 375px, 1024px, 1440px widths
+5. Migrate `CardFormModal.tsx`, `SettingsPanel.tsx`, and `Toast.tsx` to semantic tokens
+6. Manual QA with 20 seeded shortcuts across 4 lanes at 375px, 1024px, 1440px widths
 
 **Rollback:** Revert component/CSS commits; localStorage data unaffected.
 
 ## Open Questions
 
-- Should editor badge (Cursor/VS Code) show on every tile or only in overflow? **Proposal:** icon/badge on hover only to reduce noise.
-- Light mode toggle in settings now or defer? **Proposal:** defer; ship tokens that support it later.
+- Should editor badge (Cursor/VS Code) show on every tile or only in overflow? **Resolved:** not shown by default; launch label covers the action.
+- Light vs dark default? **Resolved:** light theme shipped as default per user preference; dark-mode toggle deferred.

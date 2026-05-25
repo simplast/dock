@@ -1,5 +1,8 @@
-## ADDED Requirements
+# minimal-ui Specification
 
+## Purpose
+TBD - created by archiving change minimal-shortcut-ui. Update Purpose after archive.
+## Requirements
 ### Requirement: Board uses flat minimal visual style
 
 The system SHALL render the board using a flat minimal design: no card shadows, no gradient backgrounds, and simple color/opacity hover transitions (150–200ms). Visual hierarchy SHALL rely on typography and spacing, not elevation.
@@ -16,12 +19,17 @@ The system SHALL render the board using a flat minimal design: no card shadows, 
 
 ### Requirement: Design tokens drive theme colors
 
-The system SHALL define semantic color tokens (background, foreground, muted, border, primary, surface-hover, ring) as CSS custom properties and use them consistently across board components.
+The system SHALL define semantic color tokens (background, foreground, muted, border, primary, surface-hover, ring) as CSS custom properties and use them consistently across board components, modals, and toast notifications. The default theme SHALL be light.
 
 #### Scenario: Tokens available at root
 
 - **WHEN** the application loads
 - **THEN** semantic color CSS variables are defined on `:root` and referenced by board UI components
+
+#### Scenario: Light theme is default
+
+- **WHEN** the application loads without a theme override
+- **THEN** the page renders with a light background and dark foreground text meeting WCAG AA contrast
 
 ### Requirement: Board supports dense shortcut layouts
 
@@ -59,3 +67,4 @@ The system SHALL maintain WCAG AA text contrast for primary and secondary text, 
 
 - **WHEN** a screen reader focuses the launch control for a shortcut named "My App"
 - **THEN** the control announces an action equivalent to opening "My App" in the configured editor
+

@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
   font-family:
     Inter,
     ui-sans-serif,
@@ -10,13 +10,37 @@
     BlinkMacSystemFont,
     "Segoe UI",
     sans-serif;
+
+  --color-background: #f8fafc;
+  --color-surface: transparent;
+  --color-surface-raised: #ffffff;
+  --color-surface-hover: rgba(15, 23, 42, 0.04);
+  --color-foreground: #0f172a;
+  --color-muted: #64748b;
+  --color-border: #e2e8f0;
+  --color-input-bg: #ffffff;
+  --color-primary: #0d9488;
+  --color-on-primary: #ffffff;
+  --color-ring: #0d9488;
+  --color-destructive: #dc2626;
+  --color-scrim: rgba(15, 23, 42, 0.4);
+  --color-error-bg: #fef2f2;
+  --color-error-border: #fecaca;
+  --color-error-text: #b91c1c;
+  --color-toast-info-bg: #f0fdfa;
+  --color-toast-info-border: #99f6e4;
+  --color-toast-info-text: #134e4a;
+  --color-toast-error-bg: #fef2f2;
+  --color-toast-error-border: #fecaca;
+  --color-toast-error-text: #b91c1c;
+  --transition-ui: 150ms ease;
 }
 
 body {
   margin: 0;
   min-height: 100vh;
-  background: #0b0f14;
-  color: #e5e7eb;
+  background: var(--color-background);
+  color: var(--color-foreground);
 }
 
 #root {
@@ -28,4 +52,44 @@ input,
 select,
 textarea {
   font: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.tile-actions,
+.lane-actions {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--transition-ui);
+}
+
+.group:hover .tile-actions,
+.group:focus-within .tile-actions,
+.lane-header:hover .lane-actions,
+.lane-header:focus-within .lane-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (pointer: coarse) {
+  .tile-actions,
+  .lane-actions {
+    opacity: 0.5;
+    pointer-events: auto;
+  }
+
+  .group:hover .tile-actions,
+  .group:focus-within .tile-actions,
+  .lane-header:hover .lane-actions,
+  .lane-header:focus-within .lane-actions {
+    opacity: 1;
+  }
 }

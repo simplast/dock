@@ -31,12 +31,12 @@ export function SettingsPanel({ open, onClose }: SettingsPanelProps) {
 
   return (
     <div
-      className="fixed inset-0 z-40 flex justify-end bg-black/50"
+      className="fixed inset-0 z-40 flex justify-end bg-[var(--color-scrim)]"
       onClick={onClose}
       role="presentation"
     >
       <aside
-        className="h-full w-full max-w-md border-l border-white/10 bg-[#111827] p-6 shadow-2xl"
+        className="h-full w-full max-w-md border-l border-[var(--color-border)] bg-[var(--color-surface-raised)] p-6"
         onClick={(event) => event.stopPropagation()}
         aria-label="Settings"
       >
@@ -44,7 +44,7 @@ export function SettingsPanel({ open, onClose }: SettingsPanelProps) {
           <h2 className="text-lg font-semibold">Settings</h2>
           <button
             type="button"
-            className="rounded-md px-2 py-1 text-sm text-slate-300 hover:bg-white/10"
+            className="rounded-md px-2 py-1 text-sm text-[var(--color-muted)] hover:bg-[var(--color-surface-hover)]"
             onClick={onClose}
           >
             Close
@@ -52,9 +52,9 @@ export function SettingsPanel({ open, onClose }: SettingsPanelProps) {
         </div>
 
         <section className="mb-8 space-y-3">
-          <h3 className="text-sm font-medium text-slate-300">Default editor</h3>
+          <h3 className="text-sm font-medium text-[var(--color-muted)]">Default editor</h3>
           <select
-            className="w-full rounded-md border border-white/10 bg-[#0b0f14] px-3 py-2"
+            className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2"
             value={settings.defaultEditor}
             onChange={(event) => setDefaultEditor(event.target.value as EditorType)}
           >
@@ -64,10 +64,10 @@ export function SettingsPanel({ open, onClose }: SettingsPanelProps) {
         </section>
 
         <section className="mb-8 space-y-3">
-          <h3 className="text-sm font-medium text-slate-300">Export board</h3>
+          <h3 className="text-sm font-medium text-[var(--color-muted)]">Export board</h3>
           <button
             type="button"
-            className="rounded-md bg-sky-600 px-3 py-2 text-sm font-medium hover:bg-sky-500"
+            className="rounded-md bg-[var(--color-primary)] px-3 py-2 text-sm font-medium text-[var(--color-on-primary)] hover:opacity-90"
             onClick={() => exportBoard(board)}
           >
             Download JSON
@@ -75,9 +75,9 @@ export function SettingsPanel({ open, onClose }: SettingsPanelProps) {
         </section>
 
         <section className="space-y-3">
-          <h3 className="text-sm font-medium text-slate-300">Import board</h3>
+          <h3 className="text-sm font-medium text-[var(--color-muted)]">Import board</h3>
           <textarea
-            className="h-32 w-full rounded-md border border-white/10 bg-[#0b0f14] px-3 py-2 text-sm"
+            className="h-32 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm"
             placeholder="Paste board JSON here"
             value={importText}
             onChange={(event) => setImportText(event.target.value)}
@@ -87,7 +87,7 @@ export function SettingsPanel({ open, onClose }: SettingsPanelProps) {
             <input
               type="file"
               accept="application/json,.json"
-              className="block w-full text-sm text-slate-300"
+              className="block w-full text-sm text-[var(--color-muted)]"
               onChange={async (event) => {
                 const file = event.target.files?.[0];
                 if (!file) return;
@@ -97,7 +97,7 @@ export function SettingsPanel({ open, onClose }: SettingsPanelProps) {
           </label>
           <button
             type="button"
-            className="rounded-md border border-white/10 px-3 py-2 text-sm hover:bg-white/5"
+            className="rounded-md border border-[var(--color-border)] px-3 py-2 text-sm hover:bg-[var(--color-surface-hover)]"
             onClick={() => {
               if (!window.confirm("Replace current board with imported data?")) return;
               try {

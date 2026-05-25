@@ -98,18 +98,19 @@ export function Board() {
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
     >
-      <div className="mx-auto max-w-[1600px] px-6 py-6">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-sm font-medium uppercase tracking-wide text-slate-400">
-            Lanes
-          </h2>
+      <div className="mx-auto max-w-[1600px] px-6 py-4">
+        <div className="mb-3 flex justify-end">
           <AddLaneButton />
         </div>
 
         <SortableContext items={laneIds} strategy={horizontalListSortingStrategy}>
-          <div className="flex gap-4 overflow-x-auto pb-4">
-            {sortedLanes.map((lane) => (
-              <LaneColumn key={lane.id} lane={lane} />
+          <div className="flex gap-0 overflow-x-auto pb-4">
+            {sortedLanes.map((lane, index) => (
+              <LaneColumn
+                key={lane.id}
+                lane={lane}
+                isLast={index === sortedLanes.length - 1}
+              />
             ))}
           </div>
         </SortableContext>
@@ -117,7 +118,7 @@ export function Board() {
 
       <DragOverlay>
         {activeCard ? (
-          <div className="w-72 opacity-90">
+          <div className="w-[260px] opacity-90">
             <ProjectCard card={activeCard} />
           </div>
         ) : null}
@@ -132,7 +133,7 @@ function AddLaneButton() {
   return (
     <button
       type="button"
-      className="rounded-md border border-white/10 px-3 py-2 text-sm hover:bg-white/5"
+      className="rounded-md px-3 py-1.5 text-xs text-[var(--color-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
       onClick={() => {
         const title = window.prompt("Lane title");
         if (title?.trim()) addLane(title.trim());
