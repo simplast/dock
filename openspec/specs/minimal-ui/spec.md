@@ -1,7 +1,7 @@
 # minimal-ui Specification
 
 ## Purpose
-TBD - created by archiving change minimal-shortcut-ui. Update Purpose after archive.
+Flat minimal visual design system for the dashboard: semantic color tokens, dense shortcut tiles, and accessibility standards without heavy card chrome.
 ## Requirements
 ### Requirement: Board uses flat minimal visual style
 

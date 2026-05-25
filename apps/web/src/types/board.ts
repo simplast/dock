@@ -84,6 +84,13 @@ export function normalizeEditor(value: unknown, fallback: EditorType = "cursor")
   return value === "vscode" ? "vscode" : fallback;
 }
 
+export class BoardImportError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "BoardImportError";
+  }
+}
+
 type LegacyBoard = {
   schemaVersion?: number;
   lanes: Lane[];
@@ -96,16 +103,113 @@ type LegacyBoard = {
   >;
 };
 
-export function migrateBoard(raw: unknown, fallbackEditor: EditorType = "cursor"): BoardState {
-  if (!raw || typeof raw !== "object") {
-    return createDefaultBoard();
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0;
+}
+
+function isValidOrder(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function isLegacyEditor(value: unknown): boolean {
+  return (
+    value === undefined ||
+    value === "cursor" ||
+    value === "vscode" ||
+    value === "custom" ||
+    value === "none"
+  );
+}
+
+function validateLane(lane: unknown, index: number): asserts lane is Lane {
+  if (!lane || typeof lane !== "object") {
+    throw new BoardImportError(`Lane at index ${index} must be an object`);
   }
 
-  const board = raw as LegacyBoard;
-  if (!Array.isArray(board.lanes) || !Array.isArray(board.cards)) {
-    return createDefaultBoard();
+  const item = lane as Record<string, unknown>;
+  if (!isNonEmptyString(item.id)) {
+    throw new BoardImportError(`Lane at index ${index} is missing a valid id`);
+  }
+  if (!isNonEmptyString(item.title)) {
+    throw new BoardImportError(`Lane at index ${index} is missing a valid title`);
+  }
+  if (!isValidOrder(item.order)) {
+    throw new BoardImportError(`Lane at index ${index} is missing a valid order`);
+  }
+}
+
+function validateCard(card: unknown, index: number, schemaVersion: number): void {
+  if (!card || typeof card !== "object") {
+    throw new BoardImportError(`Card at index ${index} must be an object`);
   }
 
+  const item = card as Record<string, unknown>;
+  if (!isNonEmptyString(item.id)) {
+    throw new BoardImportError(`Card at index ${index} is missing a valid id`);
+  }
+  if (!isNonEmptyString(item.laneId)) {
+    throw new BoardImportError(`Card at index ${index} is missing a valid laneId`);
+  }
+  if (!isValidOrder(item.order)) {
+    throw new BoardImportError(`Card at index ${index} is missing a valid order`);
+  }
+  if (!isNonEmptyString(item.name)) {
+    throw new BoardImportError(`Card at index ${index} is missing a valid name`);
+  }
+  if (!isNonEmptyString(item.path)) {
+    throw new BoardImportError(`Card at index ${index} is missing a valid path`);
+  }
+
+  if (schemaVersion === 2) {
+    if (item.editor !== "cursor" && item.editor !== "vscode") {
+      throw new BoardImportError(`Card at index ${index} has an invalid editor`);
+    }
+  } else if (!isLegacyEditor(item.editor)) {
+    throw new BoardImportError(`Card at index ${index} has an invalid editor`);
+  }
+
+  if (item.color !== undefined && typeof item.color !== "string") {
+    throw new BoardImportError(`Card at index ${index} has an invalid color`);
+  }
+}
+
+export function validateBoardPayload(parsed: unknown): LegacyBoard {
+  if (!parsed || typeof parsed !== "object") {
+    throw new BoardImportError("Board data must be a JSON object");
+  }
+
+  const board = parsed as Record<string, unknown>;
+  if (!Array.isArray(board.lanes)) {
+    throw new BoardImportError("Board data must include a lanes array");
+  }
+  if (!Array.isArray(board.cards)) {
+    throw new BoardImportError("Board data must include a cards array");
+  }
+
+  const schemaVersion = board.schemaVersion;
+  if (schemaVersion !== undefined && schemaVersion !== 1 && schemaVersion !== 2) {
+    throw new BoardImportError("Board schemaVersion must be 1 or 2");
+  }
+
+  const version = schemaVersion ?? 1;
+  board.lanes.forEach((lane, index) => validateLane(lane, index));
+  board.cards.forEach((card, index) => validateCard(card, index, version));
+
+  const laneIds = new Set(board.lanes.map((lane) => (lane as Lane).id));
+  board.cards.forEach((card, index) => {
+    const laneId = (card as ProjectCard).laneId;
+    if (!laneIds.has(laneId)) {
+      throw new BoardImportError(`Card at index ${index} references an unknown lane`);
+    }
+  });
+
+  return board as LegacyBoard;
+}
+
+export function migrateValidatedBoard(
+  board: LegacyBoard,
+  fallbackEditor: EditorType = "cursor"
+): BoardState {
   if (board.schemaVersion === 2 && isBoardState(board)) {
     return board;
   }
@@ -123,4 +227,22 @@ export function migrateBoard(raw: unknown, fallbackEditor: EditorType = "cursor"
       color: card.color,
     })),
   };
+}
+
+export function migrateBoard(raw: unknown, fallbackEditor: EditorType = "cursor"): BoardState {
+  if (!raw || typeof raw !== "object") {
+    return createDefaultBoard();
+  }
+
+  const board = raw as LegacyBoard;
+  if (!Array.isArray(board.lanes) || !Array.isArray(board.cards)) {
+    return createDefaultBoard();
+  }
+
+  try {
+    validateBoardPayload(raw);
+    return migrateValidatedBoard(board, fallbackEditor);
+  } catch {
+    return createDefaultBoard();
+  }
 }

@@ -1,8 +1,12 @@
 import {
   BOARD_STORAGE_KEY,
+  BoardImportError,
   createDefaultBoard,
   migrateBoard,
+  migrateValidatedBoard,
+  validateBoardPayload,
   type BoardState,
+  type EditorType,
 } from "../types/board";
 
 export function loadBoard(): BoardState {
@@ -35,7 +39,14 @@ export function exportBoard(board: BoardState): void {
   URL.revokeObjectURL(url);
 }
 
-export function parseBoardImport(raw: string): BoardState {
-  const parsed: unknown = JSON.parse(raw);
-  return migrateBoard(parsed);
+export function parseBoardImport(raw: string, fallbackEditor: EditorType = "cursor"): BoardState {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new BoardImportError("Invalid JSON");
+  }
+
+  const validated = validateBoardPayload(parsed);
+  return migrateValidatedBoard(validated, fallbackEditor);
 }

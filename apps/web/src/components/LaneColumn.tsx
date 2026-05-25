@@ -19,9 +19,11 @@ type LaneColumnProps = {
 function LaneHeader({
   lane,
   onAddCard,
+  cardCount,
 }: {
   lane: Lane;
   onAddCard: () => void;
+  cardCount: number;
 }) {
   const { renameLane, deleteLane, sortedLanes } = useBoard();
   const [editing, setEditing] = useState(false);
@@ -101,6 +103,13 @@ function LaneHeader({
               return;
             }
 
+            if (cardCount === 0) {
+              if (window.confirm(`Delete lane "${lane.title}"?`)) {
+                deleteLane(lane.id);
+              }
+              return;
+            }
+
             const targetLaneId =
               otherLanes.length === 1
                 ? otherLanes[0]!.id
@@ -142,7 +151,7 @@ export function LaneColumn({ lane, isLast = false }: LaneColumnProps) {
         isLast ? "" : "border-r border-[var(--color-border)]"
       } ${isOver ? "bg-[var(--color-surface-hover)]" : ""}`}
     >
-      <LaneHeader lane={lane} onAddCard={() => setAddOpen(true)} />
+      <LaneHeader lane={lane} onAddCard={() => setAddOpen(true)} cardCount={cards.length} />
 
       <SortableContext items={cardIds} strategy={verticalListSortingStrategy}>
         <div className="flex flex-col gap-1">
