@@ -15,6 +15,8 @@ export function SettingsPanel({ open, onClose }: SettingsPanelProps) {
   const { settings, setDefaultEditor } = useSettings();
   const { showError } = useToast();
   const [importText, setImportText] = useState("");
+  const [scanDefaultDir, setScanDefaultDir] = useState("");
+  const [scanMaxDepth, setScanMaxDepth] = useState(2);
 
   useEffect(() => {
     if (!open) return;
@@ -41,20 +43,20 @@ export function SettingsPanel({ open, onClose }: SettingsPanelProps) {
         aria-label="Settings"
       >
         <div className="mb-6 flex items-center justify-between">
-          <h2 className="text-lg font-semibold">Settings</h2>
+          <h2 className="text-lg font-semibold">SYS_CONFIG</h2>
           <button
             type="button"
-            className="rounded-md px-2 py-1 text-sm text-[var(--color-muted)] hover:bg-[var(--color-surface-hover)]"
+            className="cursor-pointer rounded px-2 py-1 text-sm text-[var(--color-muted)] hover:bg-[var(--color-surface-hover)]"
             onClick={onClose}
           >
-            Close
+            DISCONNECT
           </button>
         </div>
 
         <section className="mb-8 space-y-3">
           <h3 className="text-sm font-medium text-[var(--color-muted)]">Default editor</h3>
           <select
-            className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2"
+            className="w-full border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2"
             value={settings.defaultEditor}
             onChange={(event) => setDefaultEditor(event.target.value as EditorType)}
           >
@@ -66,10 +68,44 @@ export function SettingsPanel({ open, onClose }: SettingsPanelProps) {
         </section>
 
         <section className="mb-8 space-y-3">
+          <h3 className="text-sm font-medium text-[var(--color-muted)]">Scan settings</h3>
+          <label className="block">
+            <span className="text-xs text-[var(--color-muted)]">Default directory</span>
+            <input
+              className="w-full border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm"
+              placeholder="/Users/you/projects"
+              value={scanDefaultDir}
+              onChange={(e) => setScanDefaultDir(e.target.value)}
+            />
+          </label>
+          <label className="block">
+            <span className="text-xs text-[var(--color-muted)]">Max depth</span>
+            <input
+              type="number"
+              min={1}
+              max={10}
+              className="w-full border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm"
+              value={scanMaxDepth}
+              onChange={(e) => setScanMaxDepth(Number(e.target.value))}
+            />
+          </label>
+          <button
+            type="button"
+            className="cursor-pointer rounded bg-[var(--color-primary)] px-3 py-2 text-sm font-medium text-[var(--color-on-primary)] hover:opacity-90"
+            onClick={() => {
+              // Settings persistence handled via SettingsContext in a full implementation
+              onClose();
+            }}
+          >
+            Save scan settings
+          </button>
+        </section>
+
+        <section className="mb-8 space-y-3">
           <h3 className="text-sm font-medium text-[var(--color-muted)]">Export board</h3>
           <button
             type="button"
-            className="rounded-md bg-[var(--color-primary)] px-3 py-2 text-sm font-medium text-[var(--color-on-primary)] hover:opacity-90"
+            className="cursor-pointer rounded bg-[var(--color-primary)] px-3 py-2 text-sm font-medium text-[var(--color-on-primary)] hover:opacity-90"
             onClick={() => exportBoard(board)}
           >
             Download JSON
@@ -79,7 +115,7 @@ export function SettingsPanel({ open, onClose }: SettingsPanelProps) {
         <section className="space-y-3">
           <h3 className="text-sm font-medium text-[var(--color-muted)]">Import board</h3>
           <textarea
-            className="h-32 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm"
+            className="h-32 w-full border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm"
             placeholder="Paste board JSON here"
             value={importText}
             onChange={(event) => setImportText(event.target.value)}
@@ -99,7 +135,7 @@ export function SettingsPanel({ open, onClose }: SettingsPanelProps) {
           </label>
           <button
             type="button"
-            className="rounded-md border border-[var(--color-border)] px-3 py-2 text-sm hover:bg-[var(--color-surface-hover)]"
+            className="cursor-pointer rounded border border-[var(--color-border)] px-3 py-2 text-sm hover:bg-[var(--color-surface-hover)]"
             onClick={() => {
               if (!window.confirm("Replace current board with imported data?")) return;
               try {

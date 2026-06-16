@@ -1,38 +1,61 @@
 @import "tailwindcss";
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
   font-family:
-    Inter,
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
+    "JetBrains Mono",
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Monaco,
+    Consolas,
+    monospace;
 
-  --color-background: #f8fafc;
-  --color-surface: transparent;
-  --color-surface-raised: #ffffff;
-  --color-surface-hover: rgba(15, 23, 42, 0.04);
-  --color-foreground: #0f172a;
-  --color-muted: #64748b;
-  --color-border: #e2e8f0;
-  --color-input-bg: #ffffff;
-  --color-primary: #0d9488;
+  /* Background layers */
+  --color-background: #0c0c0e;
+  --color-surface: #161618;
+  --color-surface-raised: #1e1e21;
+  --color-surface-hover: #242428;
+  --color-input-bg: #1c1c1f;
+
+  /* Text */
+  --color-foreground: #ffffff;
+  --color-muted: #a1a1a6;
+  --color-disabled: #68686f;
+
+  /* Borders */
+  --color-border: #38383a;
+  --color-border-muted: #2c2c2e;
+
+  /* Accent */
+  --color-primary: #007aff;
   --color-on-primary: #ffffff;
-  --color-ring: #0d9488;
-  --color-destructive: #dc2626;
-  --color-scrim: rgba(15, 23, 42, 0.4);
-  --color-error-bg: #fef2f2;
-  --color-error-border: #fecaca;
-  --color-error-text: #b91c1c;
-  --color-toast-info-bg: #f0fdfa;
-  --color-toast-info-border: #99f6e4;
-  --color-toast-info-text: #134e4a;
-  --color-toast-error-bg: #fef2f2;
-  --color-toast-error-border: #fecaca;
-  --color-toast-error-text: #b91c1c;
+  --color-accent-hover: #0056b3;
+  --color-accent-active: #004085;
+  --color-ring: #007aff;
+
+  /* Semantic */
+  --color-success: #30d158;
+  --color-warning: #ff9f0a;
+  --color-destructive: #ff453a;
+  --color-destructive-hover: #d70015;
+  --color-destructive-active: #a50011;
+
+  /* Overlay */
+  --color-scrim: rgba(0, 0, 0, 0.7);
+
+  /* Error / Toast backgrounds */
+  --color-error-bg: #1a0a0a;
+  --color-error-border: #3a1a1a;
+  --color-error-text: #ff453a;
+  --color-toast-info-bg: #0a1a0a;
+  --color-toast-info-border: #1a3a1a;
+  --color-toast-info-text: #30d158;
+  --color-toast-error-bg: #1a0a0a;
+  --color-toast-error-border: #3a1a1a;
+  --color-toast-error-text: #ff453a;
+
+  /* Transitions */
   --transition-ui: 150ms ease;
 }
 
@@ -51,7 +74,12 @@ button,
 input,
 select,
 textarea {
-  font: inherit;
+  font-family: inherit;
+}
+
+::selection {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -64,15 +92,12 @@ textarea {
   }
 }
 
-.tile-actions,
 .lane-actions {
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--transition-ui);
 }
 
-.group:hover .tile-actions,
-.group:focus-within .tile-actions,
 .lane-header:hover .lane-actions,
 .lane-header:focus-within .lane-actions {
   opacity: 1;
@@ -80,14 +105,11 @@ textarea {
 }
 
 @media (pointer: coarse) {
-  .tile-actions,
   .lane-actions {
     opacity: 0.5;
     pointer-events: auto;
   }
 
-  .group:hover .tile-actions,
-  .group:focus-within .tile-actions,
   .lane-header:hover .lane-actions,
   .lane-header:focus-within .lane-actions {
     opacity: 1;

@@ -9,8 +9,8 @@ import {
 
 const lane = { id: "lane-1", title: "Active", order: 0 };
 
-const baseV3Board = {
-  schemaVersion: 3 as const,
+const baseV4Board = {
+  schemaVersion: 4 as const,
   lanes: [lane],
   cards: [
     {
@@ -25,8 +25,8 @@ const baseV3Board = {
 };
 
 describe("validateBoardPayload", () => {
-  it("accepts valid v3 board data", () => {
-    expect(validateBoardPayload(baseV3Board)).toEqual(baseV3Board);
+  it("accepts valid v4 board data", () => {
+    expect(validateBoardPayload(baseV4Board)).toEqual(baseV4Board);
   });
 
   it("accepts finder editor in v3 board", () => {
@@ -118,6 +118,151 @@ describe("validateBoardPayload", () => {
       })
     ).toThrow(BoardImportError);
   });
+
+  it("accepts cards with valid metadata", () => {
+    expect(() =>
+      validateBoardPayload({
+        schemaVersion: 4,
+        lanes: [lane],
+        cards: [
+          {
+            id: "card-1",
+            laneId: "lane-1",
+            order: 0,
+            name: "Meta App",
+            path: "/Users/dev/meta",
+            editor: "cursor",
+            metadata: {
+              stagingUrl: "https://staging.example.com",
+              productionUrl: "https://prod.example.com",
+              username: "admin",
+              password: "secret",
+            },
+          },
+        ],
+      })
+    ).not.toThrow();
+  });
+
+  it("accepts cards with partial metadata", () => {
+    expect(() =>
+      validateBoardPayload({
+        schemaVersion: 4,
+        lanes: [lane],
+        cards: [
+          {
+            id: "card-1",
+            laneId: "lane-1",
+            order: 0,
+            name: "Partial Meta",
+            path: "/Users/dev/partial",
+            editor: "cursor",
+            metadata: { stagingUrl: "https://staging.example.com" },
+          },
+        ],
+      })
+    ).not.toThrow();
+  });
+
+  it("rejects cards with non-object metadata", () => {
+    expect(() =>
+      validateBoardPayload({
+        schemaVersion: 4,
+        lanes: [lane],
+        cards: [
+          {
+            id: "card-1",
+            laneId: "lane-1",
+            order: 0,
+            name: "Bad Meta",
+            path: "/Users/dev/bad-meta",
+            editor: "cursor",
+            metadata: "invalid",
+          },
+        ],
+      })
+    ).toThrow(BoardImportError);
+  });
+
+  it("rejects cards with non-string metadata values", () => {
+    expect(() =>
+      validateBoardPayload({
+        schemaVersion: 4,
+        lanes: [lane],
+        cards: [
+          {
+            id: "card-1",
+            laneId: "lane-1",
+            order: 0,
+            name: "Bad Meta Type",
+            path: "/Users/dev/bad-meta",
+            editor: "cursor",
+            metadata: { username: 123 },
+          },
+        ],
+      })
+    ).toThrow(BoardImportError);
+  });
+
+  it("rejects cards with unknown metadata fields", () => {
+    expect(() =>
+      validateBoardPayload({
+        schemaVersion: 4,
+        lanes: [lane],
+        cards: [
+          {
+            id: "card-1",
+            laneId: "lane-1",
+            order: 0,
+            name: "Bad Meta Field",
+            path: "/Users/dev/bad-meta",
+            editor: "cursor",
+            metadata: { apiKey: "secret" },
+          },
+        ],
+      })
+    ).toThrow(BoardImportError);
+  });
+
+  it("accepts array metadata as invalid", () => {
+    expect(() =>
+      validateBoardPayload({
+        schemaVersion: 4,
+        lanes: [lane],
+        cards: [
+          {
+            id: "card-1",
+            laneId: "lane-1",
+            order: 0,
+            name: "Array Meta",
+            path: "/Users/dev/array-meta",
+            editor: "cursor",
+            metadata: ["not", "object"],
+          },
+        ],
+      })
+    ).toThrow(BoardImportError);
+  });
+
+  it("accepts v4 schema version", () => {
+    expect(() =>
+      validateBoardPayload({
+        schemaVersion: 4,
+        lanes: [lane],
+        cards: [],
+      })
+    ).not.toThrow();
+  });
+
+  it("rejects unknown schema version", () => {
+    expect(() =>
+      validateBoardPayload({
+        schemaVersion: 5,
+        lanes: [lane],
+        cards: [],
+      })
+    ).toThrow(BoardImportError);
+  });
 });
 
 describe("migrateValidatedBoard", () => {
@@ -139,7 +284,7 @@ describe("migrateValidatedBoard", () => {
       ],
     });
 
-    expect(migrated.schemaVersion).toBe(3);
+    expect(migrated.schemaVersion).toBe(4);
     expect(migrated.cards[0]).toEqual({
       id: "card-1",
       laneId: "lane-1",
@@ -148,6 +293,7 @@ describe("migrateValidatedBoard", () => {
       path: "/Users/dev/legacy",
       editor: "cursor",
       color: undefined,
+      metadata: {},
     });
   });
 
@@ -167,7 +313,7 @@ describe("migrateValidatedBoard", () => {
       ],
     });
 
-    expect(migrated.schemaVersion).toBe(3);
+    expect(migrated.schemaVersion).toBe(4);
     expect(migrated.cards[0]?.editor).toBe("vscode");
     expect(migrated.cards[0]?.name).toBe("V2 App");
     expect(migrated.lanes).toEqual([lane]);
@@ -203,12 +349,83 @@ describe("migrateValidatedBoard", () => {
     expect(migrated.lanes).toHaveLength(2);
     expect(migrated.cards.map((card) => card.name)).toEqual(["First", "Second"]);
   });
+
+  it("adds empty metadata to migrated cards without metadata", () => {
+    const migrated = migrateValidatedBoard({
+      schemaVersion: 3,
+      lanes: [lane],
+      cards: [
+        {
+          id: "card-1",
+          laneId: "lane-1",
+          order: 0,
+          name: "No Meta",
+          path: "/Users/dev/no-meta",
+          editor: "vscode",
+        },
+      ],
+    });
+
+    expect(migrated.schemaVersion).toBe(4);
+    expect(migrated.cards[0]?.metadata).toEqual({});
+  });
+
+  it("preserves existing metadata during migration", () => {
+    const migrated = migrateValidatedBoard({
+      schemaVersion: 3,
+      lanes: [lane],
+      cards: [
+        {
+          id: "card-1",
+          laneId: "lane-1",
+          order: 0,
+          name: "With Meta",
+          path: "/Users/dev/with-meta",
+          editor: "vscode",
+          metadata: {
+            stagingUrl: "https://staging.example.com",
+            username: "admin",
+          },
+        },
+      ],
+    });
+
+    expect(migrated.schemaVersion).toBe(4);
+    expect(migrated.cards[0]?.metadata?.stagingUrl).toBe("https://staging.example.com");
+    expect(migrated.cards[0]?.metadata?.username).toBe("admin");
+    expect(migrated.cards[0]?.metadata?.productionUrl).toBeUndefined();
+    expect(migrated.cards[0]?.metadata?.password).toBeUndefined();
+  });
+
+  it("passes through v4 board state unchanged", () => {
+    const v4Board = {
+      schemaVersion: 4 as const,
+      lanes: [lane],
+      cards: [
+        {
+          id: "card-1",
+          laneId: "lane-1",
+          order: 0,
+          name: "V4 Card",
+          path: "/Users/dev/v4",
+          editor: "cursor",
+          metadata: {
+            productionUrl: "https://prod.example.com",
+            password: "secret",
+          },
+        },
+      ],
+    };
+    const migrated = migrateValidatedBoard(v4Board);
+    expect(migrated.schemaVersion).toBe(4);
+    expect(migrated.cards[0]?.metadata?.productionUrl).toBe("https://prod.example.com");
+  });
 });
 
 describe("migrateBoard load recovery", () => {
   it("falls back to default board for corrupt load data", () => {
     const board = migrateBoard({ invalid: true });
-    expect(board.schemaVersion).toBe(3);
+    expect(board.schemaVersion).toBe(4);
     expect(board.lanes).toHaveLength(1);
     expect(board.lanes[0]?.title).toBe("Active");
     expect(board.cards).toHaveLength(0);

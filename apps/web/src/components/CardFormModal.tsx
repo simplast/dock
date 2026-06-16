@@ -1,3 +1,4 @@
+import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useBoard } from "../context/BoardContext";
 import { useDefaultEditorFallback } from "../context/SettingsContext";
@@ -5,6 +6,7 @@ import {
   isAbsolutePath,
   type EditorType,
   type ProjectCard,
+  type CardMetadata,
 } from "../types/board";
 
 type CardFormModalProps = {
@@ -20,7 +22,13 @@ type FormState = {
   laneId: string;
   editor: EditorType;
   color: string;
+  stagingUrl: string;
+  productionUrl: string;
+  username: string;
+  password: string;
 };
+
+type PasswordVisibility = Record<string, boolean>;
 
 const emptyForm = (laneId: string, defaultEditor: EditorType): FormState => ({
   name: "",
@@ -28,7 +36,20 @@ const emptyForm = (laneId: string, defaultEditor: EditorType): FormState => ({
   laneId,
   editor: defaultEditor,
   color: "#3b82f6",
+  stagingUrl: "",
+  productionUrl: "",
+  username: "",
+  password: "",
 });
+
+function toMetadata(form: FormState): CardMetadata | undefined {
+  const meta: CardMetadata = {};
+  if (form.stagingUrl) meta.stagingUrl = form.stagingUrl;
+  if (form.productionUrl) meta.productionUrl = form.productionUrl;
+  if (form.username) meta.username = form.username;
+  if (form.password) meta.password = form.password;
+  return Object.keys(meta).length > 0 ? meta : undefined;
+}
 
 export function CardFormModal({
   open,
@@ -41,6 +62,7 @@ export function CardFormModal({
   const [form, setForm] = useState<FormState>(() =>
     emptyForm(defaultLaneId ?? sortedLanes[0]?.id ?? "", defaultEditor)
   );
+  const [passwordsVisible, setPasswordsVisible] = useState<PasswordVisibility>({});
   const [errors, setErrors] = useState<string[]>([]);
 
   useEffect(() => {
@@ -63,10 +85,15 @@ export function CardFormModal({
         laneId: initial.laneId,
         editor: initial.editor,
         color: initial.color ?? "#3b82f6",
+        stagingUrl: initial.metadata?.stagingUrl ?? "",
+        productionUrl: initial.metadata?.productionUrl ?? "",
+        username: initial.metadata?.username ?? "",
+        password: initial.metadata?.password ?? "",
       });
     } else {
       setForm(emptyForm(defaultLaneId ?? sortedLanes[0]?.id ?? "", defaultEditor));
     }
+    setPasswordsVisible({});
     setErrors([]);
   }, [open, initial, defaultLaneId, sortedLanes, defaultEditor]);
 
@@ -90,12 +117,15 @@ export function CardFormModal({
       return;
     }
 
-    const payload = {
+    const metadata = toMetadata(form);
+
+    const payload: Omit<ProjectCard, "id" | "order"> = {
       laneId: form.laneId,
       name: form.name.trim(),
       path: form.path.trim(),
       editor: form.editor,
       color: form.color,
+      metadata,
     };
 
     if (initial) {
@@ -106,6 +136,13 @@ export function CardFormModal({
 
     onClose();
   };
+
+  const togglePassword = (field: string) => {
+    setPasswordsVisible((prev) => ({ ...prev, [field]: !prev[field] }));
+  };
+
+  const inputBase =
+    "w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2";
 
   return (
     <div
@@ -136,7 +173,7 @@ export function CardFormModal({
           <label className="block space-y-1">
             <span className="text-sm text-[var(--color-muted)]">Name</span>
             <input
-              className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2"
+              className={inputBase}
               value={form.name}
               onChange={(event) => setForm({ ...form, name: event.target.value })}
               autoFocus
@@ -146,17 +183,17 @@ export function CardFormModal({
           <label className="block space-y-1">
             <span className="text-sm text-[var(--color-muted)]">Path</span>
             <input
-              className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2"
-              value={form.path}
+              className={inputBase}
               placeholder="/Users/you/dev/project"
               onChange={(event) => setForm({ ...form, path: event.target.value })}
+              value={form.path}
             />
           </label>
 
           <label className="block space-y-1">
             <span className="text-sm text-[var(--color-muted)]">Lane</span>
             <select
-              className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2"
+              className={inputBase}
               value={form.laneId}
               onChange={(event) => setForm({ ...form, laneId: event.target.value })}
             >
@@ -171,7 +208,7 @@ export function CardFormModal({
           <label className="block space-y-1">
             <span className="text-sm text-[var(--color-muted)]">Editor</span>
             <select
-              className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2"
+              className={inputBase}
               value={form.editor}
               onChange={(event) =>
                 setForm({ ...form, editor: event.target.value as EditorType })
@@ -193,19 +230,89 @@ export function CardFormModal({
               onChange={(event) => setForm({ ...form, color: event.target.value })}
             />
           </label>
+
+          <div className="space-y-3">
+            <h3 className="text-sm font-medium text-[var(--color-muted)]">Metadata</h3>
+
+            <label className="block space-y-1">
+              <span className="text-xs text-[var(--color-muted)]">Staging URL</span>
+              <input
+                className={inputBase}
+                placeholder="https://staging.example.com"
+                value={form.stagingUrl}
+                onChange={(event) =>
+                  setForm({ ...form, stagingUrl: event.target.value })
+                }
+              />
+            </label>
+
+            <label className="block space-y-1">
+              <span className="text-xs text-[var(--color-muted)]">Production URL</span>
+              <input
+                className={inputBase}
+                placeholder="https://app.example.com"
+                value={form.productionUrl}
+                onChange={(event) =>
+                  setForm({ ...form, productionUrl: event.target.value })
+                }
+              />
+            </label>
+
+            <label className="block space-y-1">
+              <span className="text-xs text-[var(--color-muted)]">Username</span>
+              <input
+                className={inputBase}
+                placeholder="admin"
+                value={form.username}
+                onChange={(event) =>
+                  setForm({ ...form, username: event.target.value })
+                }
+              />
+            </label>
+
+            <label className="block space-y-1">
+              <span className="text-xs text-[var(--color-muted)]">Password</span>
+              <div className="relative">
+                <input
+                  type={passwordsVisible["password"] ? "text" : "password"}
+                  className={inputBase}
+                  placeholder="••••••••"
+                  value={form.password}
+                  onChange={(event) =>
+                    setForm({ ...form, password: event.target.value })
+                  }
+                />
+                <button
+                  type="button"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--color-muted)] hover:text-[var(--color-foreground)]"
+                  onClick={() => togglePassword("password")}
+                  aria-label={
+                    passwordsVisible["password"] ? "Hide password" : "Show password"
+                  }
+                  tabIndex={-1}
+                >
+                  {passwordsVisible["password"] ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            </label>
+          </div>
         </div>
 
         <div className="mt-6 flex justify-end gap-2">
           <button
             type="button"
-            className="rounded-md border border-[var(--color-border)] px-3 py-2 text-sm hover:bg-[var(--color-surface-hover)]"
+            className="cursor-pointer rounded-md border border-[var(--color-border)] px-3 py-2 text-sm hover:bg-[var(--color-surface-hover)]"
             onClick={onClose}
           >
             Cancel
           </button>
           <button
             type="button"
-            className="rounded-md bg-[var(--color-primary)] px-3 py-2 text-sm font-medium text-[var(--color-on-primary)] hover:opacity-90"
+            className="cursor-pointer rounded-md bg-[var(--color-primary)] px-3 py-2 text-sm font-medium text-[var(--color-on-primary)] hover:opacity-90"
             onClick={handleSubmit}
           >
             Save

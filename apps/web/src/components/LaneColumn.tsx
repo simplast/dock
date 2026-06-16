@@ -5,6 +5,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { GripHorizontal, Plus, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useBoard } from "../context/BoardContext";
 import type { Lane } from "../types/board";
@@ -70,7 +71,7 @@ function LaneHeader({
       ) : (
         <button
           type="button"
-          className="truncate text-left text-xs font-medium uppercase tracking-wide text-[var(--color-muted)] hover:text-[var(--color-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
+          className="cursor-pointer truncate text-left text-xs font-medium uppercase tracking-wide text-[var(--color-muted)] hover:text-[var(--color-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
           onClick={() => setEditing(true)}
         >
           {lane.title}
@@ -80,23 +81,25 @@ function LaneHeader({
       <div className="lane-actions flex shrink-0 items-center gap-0.5">
         <button
           type="button"
-          className="flex h-8 w-8 items-center justify-center rounded-md text-[var(--color-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
+          className="flex h-8 w-8 cursor-grab items-center justify-center rounded-md text-[var(--color-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] active:cursor-grabbing"
           aria-label={`Drag lane ${lane.title}`}
           {...attributes}
           {...listeners}
         >
-          ↔
+          <GripHorizontal className="h-4 w-4" />
         </button>
         <button
           type="button"
-          className="rounded-md px-2 py-1 text-xs text-[var(--color-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
+          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-[var(--color-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
+          aria-label={`Add card to ${lane.title}`}
           onClick={onAddCard}
         >
-          +
+          <Plus className="h-4 w-4" />
         </button>
         <button
           type="button"
-          className="rounded-md px-2 py-1 text-xs text-[var(--color-destructive)] hover:bg-[var(--color-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
+          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-[var(--color-destructive)] hover:bg-[var(--color-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
+          aria-label={`Delete lane ${lane.title}`}
           onClick={() => {
             if (sortedLanes.length === 1) {
               window.alert("You need at least one lane.");
@@ -127,7 +130,7 @@ function LaneHeader({
             }
           }}
         >
-          ×
+          <X className="h-4 w-4" />
         </button>
       </div>
     </div>
@@ -147,14 +150,14 @@ export function LaneColumn({ lane, isLast = false }: LaneColumnProps) {
   return (
     <section
       ref={setNodeRef}
-      className={`flex min-w-[220px] max-w-[280px] shrink-0 flex-col pr-4 ${
+      className={`flex min-w-[220px] max-w-[320px] shrink-0 flex-col pr-4 ${
         isLast ? "" : "border-r border-[var(--color-border)]"
       } ${isOver ? "bg-[var(--color-surface-hover)]" : ""}`}
     >
       <LaneHeader lane={lane} onAddCard={() => setAddOpen(true)} cardCount={cards.length} />
 
       <SortableContext items={cardIds} strategy={verticalListSortingStrategy}>
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1.5">
           {cards.length === 0 ? (
             <p className="py-2 text-xs text-[var(--color-muted)]">
               Drop a project here or add one

@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { BoardImportError } from "../types/board";
 import { parseBoardImport } from "./storage";
 
-const validV3Import = JSON.stringify({
-  schemaVersion: 3,
+const validV4Import = JSON.stringify({
+  schemaVersion: 4,
   lanes: [{ id: "lane-1", title: "Active", order: 0 }],
   cards: [
     {
@@ -49,22 +49,22 @@ const validV1Import = JSON.stringify({
 });
 
 describe("parseBoardImport", () => {
-  it("imports valid v3 board data", () => {
-    const board = parseBoardImport(validV3Import);
-    expect(board.schemaVersion).toBe(3);
+  it("imports valid v4 board data", () => {
+    const board = parseBoardImport(validV4Import);
+    expect(board.schemaVersion).toBe(4);
     expect(board.cards[0]?.editor).toBe("vscode");
     expect(board.cards[0]?.name).toBe("Imported App");
   });
 
-  it("imports and migrates valid v2 board data to v3", () => {
+  it("imports and migrates valid v2 board data to v4", () => {
     const board = parseBoardImport(validV2Import);
-    expect(board.schemaVersion).toBe(3);
+    expect(board.schemaVersion).toBe(4);
     expect(board.cards[0]?.editor).toBe("vscode");
   });
 
-  it("imports and migrates valid v1 board data to v3", () => {
+  it("imports and migrates valid v1 board data to v4", () => {
     const board = parseBoardImport(validV1Import);
-    expect(board.schemaVersion).toBe(3);
+    expect(board.schemaVersion).toBe(4);
     expect(board.cards[0]?.editor).toBe("cursor");
   });
 

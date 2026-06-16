@@ -133,7 +133,7 @@ function AddLaneButton() {
   return (
     <button
       type="button"
-      className="rounded-md px-3 py-1.5 text-xs text-[var(--color-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
+      className="cursor-pointer rounded-md px-3 py-1.5 text-xs text-[var(--color-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
       onClick={() => {
         const title = window.prompt("Lane title");
         if (title?.trim()) addLane(title.trim());

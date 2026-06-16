@@ -1,5 +1,12 @@
 export type EditorType = "cursor" | "vscode" | "finder" | "terminal";
 
+export type CardMetadata = {
+  stagingUrl?: string;
+  productionUrl?: string;
+  username?: string;
+  password?: string;
+};
+
 export type Lane = {
   id: string;
   title: string;
@@ -14,10 +21,11 @@ export type ProjectCard = {
   path: string;
   editor: EditorType;
   color?: string;
+  metadata?: CardMetadata;
 };
 
 export type BoardState = {
-  schemaVersion: 3;
+  schemaVersion: 4;
   lanes: Lane[];
   cards: ProjectCard[];
 };
@@ -35,7 +43,7 @@ export function createId(): string {
 
 export function createDefaultBoard(): BoardState {
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     lanes: [
       {
         id: createId(),
@@ -57,7 +65,7 @@ export function isBoardState(value: unknown): value is BoardState {
   if (!value || typeof value !== "object") return false;
   const board = value as BoardState;
   return (
-    board.schemaVersion === 3 &&
+    board.schemaVersion === 4 &&
     Array.isArray(board.lanes) &&
     Array.isArray(board.cards)
   );
@@ -110,6 +118,7 @@ type LegacyBoard = {
     color?: string;
     openMode?: string;
     customCommand?: string;
+    metadata?: CardMetadata;
   }>;
 };
 
@@ -190,6 +199,26 @@ function validateCard(card: unknown, index: number, schemaVersion: number): void
   if (item.color !== undefined && typeof item.color !== "string") {
     throw new BoardImportError(`Card at index ${index} has an invalid color`);
   }
+
+  if (item.metadata !== undefined) {
+    if (typeof item.metadata !== "object" || Array.isArray(item.metadata)) {
+      throw new BoardImportError(`Card at index ${index} has an invalid metadata`);
+    }
+    const meta = item.metadata as Record<string, unknown>;
+    for (const key of Object.keys(meta)) {
+      if (
+        key !== "stagingUrl" &&
+        key !== "productionUrl" &&
+        key !== "username" &&
+        key !== "password"
+      ) {
+        throw new BoardImportError(`Card at index ${index} has an unknown metadata field: ${key}`);
+      }
+      if (meta[key] !== undefined && typeof meta[key] !== "string") {
+        throw new BoardImportError(`Card at index ${index} has an invalid metadata.${key}`);
+      }
+    }
+  }
 }
 
 export function validateBoardPayload(parsed: unknown): LegacyBoard {
@@ -206,8 +235,8 @@ export function validateBoardPayload(parsed: unknown): LegacyBoard {
   }
 
   const schemaVersion = board.schemaVersion;
-  if (schemaVersion !== undefined && schemaVersion !== 1 && schemaVersion !== 2 && schemaVersion !== 3) {
-    throw new BoardImportError("Board schemaVersion must be 1, 2, or 3");
+  if (schemaVersion !== undefined && schemaVersion !== 1 && schemaVersion !== 2 && schemaVersion !== 3 && schemaVersion !== 4) {
+    throw new BoardImportError("Board schemaVersion must be 1, 2, 3, or 4");
   }
 
   const version = schemaVersion ?? 1;
@@ -229,12 +258,12 @@ export function migrateValidatedBoard(
   board: LegacyBoard,
   fallbackEditor: EditorType = "cursor"
 ): BoardState {
-  if (board.schemaVersion === 3 && isBoardState(board)) {
+  if (board.schemaVersion === 4 && isBoardState(board)) {
     return board;
   }
 
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     lanes: board.lanes,
     cards: board.cards.map((card) => ({
       id: card.id,
@@ -244,6 +273,7 @@ export function migrateValidatedBoard(
       path: card.path,
       editor: normalizeEditor(card.editor, fallbackEditor),
       color: card.color,
+      metadata: card.metadata ?? {},
     })),
   };
 }
