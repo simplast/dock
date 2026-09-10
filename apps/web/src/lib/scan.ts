@@ -1,5 +1,4 @@
-import type { CardMetadata, ProjectCard } from "../types/board";
-import { createId } from "../types/board";
+import type { CardMetadata } from "../types/board";
 
 interface ScanResult {
   path: string;
@@ -79,18 +78,6 @@ export function deduplicateScanResults(
   existingPaths: Set<string>
 ): ScanResult[] {
   return results.filter((result) => !existingPaths.has(result.path));
-}
-
-export function scanResultsToCards(results: ScanResult[], laneId: string): ProjectCard[] {
-  return results.map((result) => ({
-    id: createId(),
-    laneId,
-    order: 0,
-    name: result.name,
-    path: result.path,
-    editor: "cursor",
-    metadata: result.metadata,
-  }));
 }
 
 export async function pickDirectory(): Promise<FileSystemDirectoryHandle | null> {

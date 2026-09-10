@@ -1,6 +1,9 @@
 node_modules
 dist
 .DS_Store
+
+# 本地看板数据 —— data/board.json 含项目明文账号密码，禁止提交
+data/
 *.log
 .env
 .env.local

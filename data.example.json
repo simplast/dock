@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 5,
+  "cards": [
+    {
+      "id": "example-card-1",
+      "order": 0,
+      "name": "my-project",
+      "path": "/Users/you/dev/my-project",
+      "editor": "vscode",
+      "color": "#7c5cff",
+      "metadata": {
+        "stagingUrl": "https://staging.example.com",
+        "productionUrl": "https://app.example.com",
+        "credentials": [
+          {
+            "id": "example-cred-1",
+            "env": "测试环境",
+            "username": "tester",
+            "password": "replace-me"
+          },
+          {
+            "id": "example-cred-2",
+            "env": "生产环境",
+            "username": "admin",
+            "password": "replace-me"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -4,213 +4,188 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
-import { loadBoard, saveBoard } from "../lib/storage";
+import { loadBoard, saveBoard, type BoardSource } from "../lib/storage";
 import {
-  createDefaultBoard,
   createId,
   normalizeOrders,
   type BoardState,
-  type Lane,
   type ProjectCard,
 } from "../types/board";
 
 type BoardContextValue = {
   board: BoardState;
-  addLane: (title: string) => void;
-  renameLane: (laneId: string, title: string) => void;
-  deleteLane: (laneId: string, targetLaneId?: string) => void;
-  reorderLanes: (laneIds: string[]) => void;
+  ready: boolean;
+  source: BoardSource;
   addCard: (card: Omit<ProjectCard, "id" | "order">) => void;
   updateCard: (cardId: string, updates: Partial<ProjectCard>) => void;
   deleteCard: (cardId: string) => void;
-  moveCard: (cardId: string, laneId: string, order: number) => void;
-  reorderCardsInLane: (laneId: string, cardIds: string[]) => void;
+  reorderCards: (cardIds: string[]) => void;
   replaceBoard: (board: BoardState) => void;
-  cardsForLane: (laneId: string) => ProjectCard[];
-  sortedLanes: Lane[];
+  sortedCards: ProjectCard[];
 };
 
 const BoardContext = createContext<BoardContextValue | null>(null);
 
+const SAVE_DEBOUNCE_MS = 400;
+
 export function BoardProvider({ children }: { children: ReactNode }) {
-  const [board, setBoard] = useState<BoardState>(() => loadBoard());
+  const [board, setBoard] = useState<BoardState | null>(null);
+  const [source, setSource] = useState<BoardSource>("local");
+  const ready = board !== null;
+
+  // Guards: never persist the initial empty state over a real board, and never
+  // write after unmount.
+  const loadedRef = useRef(false);
+  const mountedRef = useRef(true);
+  const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    saveBoard(board);
-  }, [board]);
+    mountedRef.current = true;
+    let cancelled = false;
 
-  const sortedLanes = useMemo(
-    () => normalizeOrders(board.lanes),
-    [board.lanes]
-  );
-
-  const cardsForLane = useCallback(
-    (laneId: string) =>
-      normalizeOrders(board.cards.filter((card) => card.laneId === laneId)),
-    [board.cards]
-  );
-
-  const addLane = useCallback((title: string) => {
-    setBoard((current) => {
-      const lanes = normalizeOrders([
-        ...current.lanes,
-        { id: createId(), title: title.trim(), order: current.lanes.length },
-      ]);
-      return { ...current, lanes };
+    loadBoard().then((result) => {
+      if (cancelled) return;
+      setBoard(result.board);
+      setSource(result.source);
+      loadedRef.current = true;
     });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const renameLane = useCallback((laneId: string, title: string) => {
-    setBoard((current) => ({
-      ...current,
-      lanes: current.lanes.map((lane) =>
-        lane.id === laneId ? { ...lane, title: title.trim() } : lane
-      ),
-    }));
-  }, []);
-
-  const deleteLane = useCallback((laneId: string, targetLaneId?: string) => {
-    setBoard((current) => {
-      const remainingLanes = current.lanes.filter((lane) => lane.id !== laneId);
-      if (remainingLanes.length === 0) {
-        return createDefaultBoard();
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
       }
-
-      const fallbackLaneId = targetLaneId ?? remainingLanes[0]!.id;
-      const movedCards = current.cards.map((card) =>
-        card.laneId === laneId ? { ...card, laneId: fallbackLaneId } : card
-      );
-
-      return {
-        ...current,
-        lanes: normalizeOrders(remainingLanes),
-        cards: normalizeOrders(movedCards),
-      };
-    });
+    };
   }, []);
 
-  const reorderLanes = useCallback((laneIds: string[]) => {
-    setBoard((current) => ({
-      ...current,
-      lanes: laneIds
-        .map((id, order) => {
-          const lane = current.lanes.find((item) => item.id === id);
-          return lane ? { ...lane, order } : null;
-        })
-        .filter((lane): lane is Lane => lane !== null),
-    }));
-  }, []);
+  // Debounced persistence.
+  useEffect(() => {
+    if (!ready || !loadedRef.current) return;
+
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
+      saveBoard(board).then((nextSource) => {
+        if (mountedRef.current) setSource(nextSource);
+      });
+    }, SAVE_DEBOUNCE_MS);
+
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, [board, ready]);
+
+  // Best-effort flush when the tab is hidden or closed.
+  useEffect(() => {
+    if (!ready) return;
+    const flush = () => {
+      void saveBoard(board);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", flush);
+    };
+  }, [board, ready]);
+
+  const sortedCards = useMemo(
+    () => normalizeOrders(board?.cards ?? []),
+    [board?.cards]
+  );
 
   const addCard = useCallback((card: Omit<ProjectCard, "id" | "order">) => {
     setBoard((current) => {
-      const laneCards = current.cards.filter((item) => item.laneId === card.laneId);
+      if (!current) return current;
       return {
         ...current,
-        cards: [
-          ...current.cards,
-          {
-            ...card,
-            id: createId(),
-            order: laneCards.length,
-          },
-        ],
+        cards: [...current.cards, { ...card, id: createId(), order: current.cards.length }],
       };
     });
   }, []);
 
   const updateCard = useCallback((cardId: string, updates: Partial<ProjectCard>) => {
-    setBoard((current) => ({
-      ...current,
-      cards: current.cards.map((card) =>
-        card.id === cardId ? { ...card, ...updates } : card
-      ),
-    }));
-  }, []);
-
-  const deleteCard = useCallback((cardId: string) => {
-    setBoard((current) => ({
-      ...current,
-      cards: normalizeOrders(current.cards.filter((card) => card.id !== cardId)),
-    }));
-  }, []);
-
-  const moveCard = useCallback((cardId: string, laneId: string, order: number) => {
     setBoard((current) => {
-      const cardsWithout = current.cards.filter((card) => card.id !== cardId);
-      const targetCards = normalizeOrders(
-        cardsWithout.filter((card) => card.laneId === laneId)
-      );
-      const movingCard = current.cards.find((card) => card.id === cardId);
-      if (!movingCard) return current;
-
-      const nextTargetCards = [...targetCards];
-      nextTargetCards.splice(order, 0, { ...movingCard, laneId, order });
-      const normalizedTarget = normalizeOrders(nextTargetCards);
-
-      const otherCards = cardsWithout.filter((card) => card.laneId !== laneId);
+      if (!current) return current;
       return {
         ...current,
-        cards: normalizeOrders([...otherCards, ...normalizedTarget]),
+        cards: current.cards.map((card) =>
+          card.id === cardId ? { ...card, ...updates } : card
+        ),
       };
     });
   }, []);
 
-  const reorderCardsInLane = useCallback((laneId: string, cardIds: string[]) => {
+  const deleteCard = useCallback((cardId: string) => {
     setBoard((current) => {
-      const laneCards = current.cards.filter((card) => card.laneId === laneId);
+      if (!current) return current;
+      return {
+        ...current,
+        cards: normalizeOrders(current.cards.filter((card) => card.id !== cardId)),
+      };
+    });
+  }, []);
+
+  const reorderCards = useCallback((cardIds: string[]) => {
+    setBoard((current) => {
+      if (!current) return current;
       const reordered = cardIds
         .map((id, order) => {
-          const card = laneCards.find((item) => item.id === id);
+          const card = current.cards.find((item) => item.id === id);
           return card ? { ...card, order } : null;
         })
         .filter((card): card is ProjectCard => card !== null);
 
-      const otherCards = current.cards.filter((card) => card.laneId !== laneId);
-      return {
-        ...current,
-        cards: normalizeOrders([...otherCards, ...reordered]),
-      };
+      const untouched = current.cards.filter((card) => !cardIds.includes(card.id));
+      return { ...current, cards: normalizeOrders([...untouched, ...reordered]) };
     });
   }, []);
 
   const replaceBoard = useCallback((nextBoard: BoardState) => {
     setBoard(nextBoard);
-    saveBoard(nextBoard);
+    void saveBoard(nextBoard);
   }, []);
 
   const value = useMemo(
     () => ({
-      board,
-      addLane,
-      renameLane,
-      deleteLane,
-      reorderLanes,
+      board: board ?? { schemaVersion: 5 as const, cards: [] },
+      ready,
+      source,
       addCard,
       updateCard,
       deleteCard,
-      moveCard,
-      reorderCardsInLane,
+      reorderCards,
       replaceBoard,
-      cardsForLane,
-      sortedLanes,
+      sortedCards,
     }),
     [
       board,
-      addLane,
-      renameLane,
-      deleteLane,
-      reorderLanes,
+      ready,
+      source,
       addCard,
       updateCard,
       deleteCard,
-      moveCard,
-      reorderCardsInLane,
+      reorderCards,
       replaceBoard,
-      cardsForLane,
-      sortedLanes,
+      sortedCards,
     ]
   );
 

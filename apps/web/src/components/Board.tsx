@@ -2,7 +2,7 @@ import {
   DndContext,
   DragOverlay,
   PointerSensor,
-  closestCorners,
+  closestCenter,
   useSensor,
   useSensors,
   type DragEndEvent,
@@ -10,18 +10,20 @@ import {
 } from "@dnd-kit/core";
 import {
   SortableContext,
-  horizontalListSortingStrategy,
   arrayMove,
+  rectSortingStrategy,
 } from "@dnd-kit/sortable";
+import { LayoutGrid, Loader2, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useBoard } from "../context/BoardContext";
-import { LaneColumn } from "./LaneColumn";
 import { ProjectCard } from "./ProjectCard";
+import { EmptyState } from "./ui/EmptyState";
+import { useUiActions } from "../context/UiActionsContext";
 
 export function Board() {
-  const { sortedLanes, reorderLanes, reorderCardsInLane, moveCard, board } = useBoard();
+  const { sortedCards, reorderCards, ready } = useBoard();
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
-  const laneIds = useMemo(() => sortedLanes.map((lane) => lane.id), [sortedLanes]);
+  const cardIds = useMemo(() => sortedCards.map((card) => card.id), [sortedCards]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -30,95 +32,73 @@ export function Board() {
   );
 
   const activeCard = activeCardId
-    ? board.cards.find((card) => card.id === activeCardId)
+    ? sortedCards.find((card) => card.id === activeCardId)
     : undefined;
 
   const handleDragStart = (event: DragStartEvent) => {
-    if (event.active.data.current?.type === "card") {
-      setActiveCardId(String(event.active.id));
-    }
+    setActiveCardId(String(event.active.id));
   };
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     setActiveCardId(null);
-    if (!over) return;
+    if (!over || active.id === over.id) return;
 
-    const activeType = active.data.current?.type;
+    const oldIndex = cardIds.indexOf(String(active.id));
+    const newIndex = cardIds.indexOf(String(over.id));
+    if (oldIndex === -1 || newIndex === -1) return;
 
-    if (activeType === "lane") {
-      if (active.id === over.id) return;
-      const oldIndex = laneIds.indexOf(String(active.id));
-      const newIndex = laneIds.indexOf(String(over.id));
-      if (oldIndex === -1 || newIndex === -1) return;
-      reorderLanes(arrayMove(laneIds, oldIndex, newIndex));
-      return;
-    }
-
-    if (activeType === "card") {
-      const activeId = String(active.id);
-      const activeLaneId = String(active.data.current?.laneId);
-      const overType = over.data.current?.type;
-
-      let targetLaneId = activeLaneId;
-      let targetIndex = 0;
-
-      if (overType === "card") {
-        targetLaneId = String(over.data.current?.laneId);
-        const laneCards = board.cards
-          .filter((card) => card.laneId === targetLaneId)
-          .sort((a, b) => a.order - b.order);
-        targetIndex = laneCards.findIndex((card) => card.id === over.id);
-      } else if (overType === "lane") {
-        targetLaneId = String(over.data.current?.laneId ?? over.id).replace(/^lane-drop-/, "");
-        targetIndex = board.cards.filter((card) => card.laneId === targetLaneId).length;
-      } else {
-        return;
-      }
-
-      if (targetLaneId === activeLaneId) {
-        const laneCards = board.cards
-          .filter((card) => card.laneId === activeLaneId)
-          .sort((a, b) => a.order - b.order)
-          .map((card) => card.id);
-        const oldIndex = laneCards.indexOf(activeId);
-        const newIndex = targetIndex;
-        if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) return;
-        reorderCardsInLane(activeLaneId, arrayMove(laneCards, oldIndex, newIndex));
-      } else {
-        moveCard(activeId, targetLaneId, targetIndex);
-      }
-    }
+    reorderCards(arrayMove(cardIds, oldIndex, newIndex));
   };
 
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCorners}
+      collisionDetection={closestCenter}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
     >
-      <div className="mx-auto max-w-[1600px] px-6 py-4">
-        <div className="mb-3 flex justify-end">
-          <AddLaneButton />
+      <div className="mx-auto max-w-[var(--max-w)] px-6 py-5">
+        {/* Board toolbar */}
+        <div className="mb-5 flex items-center justify-between">
+          <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
+            <span className="inline-flex items-center gap-1.5">
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span className="font-medium text-[var(--text-secondary)]">
+                {sortedCards.length}
+              </span>
+              projects
+            </span>
+          </div>
+          <AddProjectButton label="New project" />
         </div>
 
-        <SortableContext items={laneIds} strategy={horizontalListSortingStrategy}>
-          <div className="flex gap-0 overflow-x-auto pb-4">
-            {sortedLanes.map((lane, index) => (
-              <LaneColumn
-                key={lane.id}
-                lane={lane}
-                isLast={index === sortedLanes.length - 1}
-              />
-            ))}
+        {!ready ? (
+          <div className="flex items-center justify-center gap-2 py-16 text-xs text-[var(--text-muted)]">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Loading board…
           </div>
-        </SortableContext>
+        ) : sortedCards.length === 0 ? (
+          <EmptyState
+            icon={<LayoutGrid className="h-5 w-5" />}
+            title="No projects yet"
+            description="Add your first project shortcut to start launching from one place."
+            action={<AddProjectButton label="Add project" />}
+          />
+        ) : (
+          <SortableContext items={cardIds} strategy={rectSortingStrategy}>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {sortedCards.map((card) => (
+                <ProjectCard key={card.id} card={card} />
+              ))}
+            </div>
+          </SortableContext>
+        )}
       </div>
 
-      <DragOverlay>
+      <DragOverlay dropAnimation={{ duration: 200, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }}>
         {activeCard ? (
-          <div className="w-[260px] opacity-90">
+          <div className="rotate-2 opacity-95">
             <ProjectCard card={activeCard} />
           </div>
         ) : null}
@@ -127,19 +107,17 @@ export function Board() {
   );
 }
 
-function AddLaneButton() {
-  const { addLane } = useBoard();
+function AddProjectButton({ label = "+ Project" }: { label?: string }) {
+  const { openAddCard } = useUiActions();
 
   return (
     <button
       type="button"
-      className="cursor-pointer rounded-md px-3 py-1.5 text-xs text-[var(--color-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
-      onClick={() => {
-        const title = window.prompt("Lane title");
-        if (title?.trim()) addLane(title.trim());
-      }}
+      className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[var(--radius-sm)] border border-dashed border-[var(--border-default)] px-3 text-xs font-medium text-[var(--text-muted)] transition-colors hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-hover)] focus-ring"
+      onClick={() => openAddCard()}
     >
-      + Lane
+      <Plus className="h-3.5 w-3.5" />
+      {label}
     </button>
   );
 }

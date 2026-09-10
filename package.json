@@ -7,6 +7,8 @@
   "scripts": {
     "dev": "npm run dev -w web",
     "build": "npm run build -w web",
+    "serve": "node tools/board-server.mjs",
+    "serve:dev": "node tools/board-server.mjs --dev",
     "start": "npm run preview -w web",
     "build:handler": "tools/sync-handler-app.sh",
     "install:handler": "tools/install-handler-app.sh",

@@ -1,46 +1,34 @@
 import { useEffect, useState } from "react";
+import { FolderSearch, Loader2, CheckCircle2, FileCode2 } from "lucide-react";
 import { useBoard } from "../context/BoardContext";
 import { useDefaultEditorFallback } from "../context/SettingsContext";
 import { useToast } from "../context/ToastContext";
 import type { ProjectCard } from "../types/board";
 import { scanDirectoryForRepos, deduplicateScanResults, pickDirectory } from "../lib/scan";
+import { Modal } from "./ui/Modal";
+import { Button } from "./ui/Button";
 
 const DEFAULT_MAX_DEPTH = 2;
 
 type ScanModalProps = {
   open: boolean;
   onClose: () => void;
-  defaultLaneId?: string;
 };
 
-export function ScanModal({ open, onClose, defaultLaneId }: ScanModalProps) {
-  const { sortedLanes, board, addCard } = useBoard();
+export function ScanModal({ open, onClose }: ScanModalProps) {
+  const { board, addCard } = useBoard();
   const defaultEditor = useDefaultEditorFallback();
   const { showError, showInfo } = useToast();
 
-  const [selectedLaneId, setSelectedLaneId] = useState(defaultLaneId ?? sortedLanes[0]?.id ?? "");
   const [results, setResults] = useState<Array<{ path: string; name: string }>>([]);
   const [selectedPaths, setSelectedPaths] = useState<Set<string>>(new Set());
   const [scanning, setScanning] = useState(false);
 
   useEffect(() => {
     if (!open) return;
-    const laneId = defaultLaneId ?? sortedLanes[0]?.id ?? "";
-    setSelectedLaneId(laneId);
     setResults([]);
     setSelectedPaths(new Set());
-  }, [open, defaultLaneId, sortedLanes]);
-
-  useEffect(() => {
-    if (!open) return;
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -54,13 +42,14 @@ export function ScanModal({ open, onClose, defaultLaneId }: ScanModalProps) {
         maxDepth: DEFAULT_MAX_DEPTH,
       });
 
-      // Deduplicate against existing card paths
       const existingPaths = new Set(board.cards.map((c) => c.path));
       const filteredResults = deduplicateScanResults(rawResults, existingPaths);
 
       setResults(filteredResults.map((r) => ({ path: r.path, name: r.name })));
       setSelectedPaths(new Set(filteredResults.map((r) => r.path)));
-      showInfo(`Found ${filteredResults.length} projects (${rawResults.length - filteredResults.length} already exists)`);
+      showInfo(
+        `Found ${filteredResults.length} projects (${rawResults.length - filteredResults.length} already exist)`
+      );
     } catch (err) {
       showError(err instanceof Error ? err.message : "Scan failed");
     } finally {
@@ -80,13 +69,8 @@ export function ScanModal({ open, onClose, defaultLaneId }: ScanModalProps) {
     });
   };
 
-  const selectAll = () => {
-    setSelectedPaths(new Set(results.map((r) => r.path)));
-  };
-
-  const deselectAll = () => {
-    setSelectedPaths(new Set());
-  };
+  const selectAll = () => setSelectedPaths(new Set(results.map((r) => r.path)));
+  const deselectAll = () => setSelectedPaths(new Set());
 
   const handleCreateCards = () => {
     if (selectedPaths.size === 0) {
@@ -94,18 +78,11 @@ export function ScanModal({ open, onClose, defaultLaneId }: ScanModalProps) {
       return;
     }
 
-    if (!selectedLaneId) {
-      showError("Please select a lane");
-      return;
-    }
-
     const cardsToCreate: Omit<ProjectCard, "id" | "order">[] = [];
     for (const path of selectedPaths) {
       const result = results.find((r) => r.path === path);
       if (!result) continue;
-
       cardsToCreate.push({
-        laneId: selectedLaneId,
         name: result.name,
         path: result.path,
         editor: defaultEditor,
@@ -119,118 +96,115 @@ export function ScanModal({ open, onClose, defaultLaneId }: ScanModalProps) {
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--color-scrim)] p-4"
-      onClick={onClose}
-      role="presentation"
-    >
-      <div
-        className="w-full max-w-lg rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-6"
-        onClick={(event) => event.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="scan-modal-title"
-      >
-        <h2 id="scan-modal-title" className="mb-4 text-lg font-semibold">
-          Scan Projects
-        </h2>
-
-        <div className="space-y-4">
-          <label className="block space-y-1">
-            <span className="text-sm text-[var(--color-muted)]">Lane</span>
-            <select
-              className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2"
-              value={selectedLaneId}
-              onChange={(event) => setSelectedLaneId(event.target.value)}
-            >
-              {sortedLanes.map((lane) => (
-                <option key={lane.id} value={lane.id}>
-                  {lane.title}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <div className="flex gap-2">
-            <button
-              type="button"
-              className="flex-1 cursor-pointer rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm hover:bg-[var(--color-surface-hover)]"
-              onClick={handleScan}
-              disabled={scanning}
-            >
-              {scanning ? "Scanning…" : "Browse Directory"}
-            </button>
-          </div>
-
-          {results.length > 0 && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-[var(--color-muted)]">
-                  {selectedPaths.size} of {results.length} selected
-                </span>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    className="cursor-pointer text-xs text-[var(--color-muted)] hover:text-[var(--color-foreground)]"
-                    onClick={selectAll}
-                  >
-                    Select all
-                  </button>
-                  <button
-                    type="button"
-                    className="cursor-pointer text-xs text-[var(--color-muted)] hover:text-[var(--color-foreground)]"
-                    onClick={deselectAll}
-                  >
-                    Deselect all
-                  </button>
-                </div>
-              </div>
-
-              <div className="max-h-48 overflow-y-auto rounded-md border border-[var(--color-border)]">
-                {results.map((result) => (
-                  <label
-                    key={result.path}
-                    className={`flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm hover:bg-[var(--color-surface-hover)] ${
-                      selectedPaths.has(result.path)
-                        ? "bg-[var(--color-surface-hover)]"
-                        : ""
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={selectedPaths.has(result.path)}
-                      onChange={() => toggleSelect(result.path)}
-                      className="rounded border-[var(--color-border)]"
-                    />
-                    <span className="truncate">{result.name}</span>
-                    <span className="ml-auto text-xs text-[var(--color-muted)] truncate max-w-[10rem]">
-                      {result.path}
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="mt-6 flex justify-end gap-2">
-          <button
-            type="button"
-            className="cursor-pointer rounded-md border border-[var(--color-border)] px-3 py-2 text-sm hover:bg-[var(--color-surface-hover)]"
-            onClick={onClose}
-          >
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Scan projects"
+      description="Discover git repositories in a directory and add them as cards."
+      size="md"
+      footer={
+        <>
+          <Button variant="ghost" size="sm" onClick={onClose}>
             Cancel
-          </button>
-          <button
-            type="button"
-            className="cursor-pointer rounded-md bg-[var(--color-primary)] px-3 py-2 text-sm font-medium text-[var(--color-on-primary)] hover:opacity-90"
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
             onClick={handleCreateCards}
             disabled={selectedPaths.size === 0}
           >
-            Create {selectedPaths.size > 0 ? `${selectedPaths.size} cards` : "cards"}
-          </button>
-        </div>
+            {selectedPaths.size > 0 ? `Add ${selectedPaths.size} projects` : "Add projects"}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <Button
+          variant="secondary"
+          size="md"
+          className="w-full"
+          onClick={handleScan}
+          disabled={scanning}
+        >
+          {scanning ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Scanning…
+            </>
+          ) : (
+            <>
+              <FolderSearch className="h-4 w-4" />
+              Browse directory
+            </>
+          )}
+        </Button>
+
+        {results.length > 0 && (
+          <div className="space-y-2 animate-slide-up">
+            <div className="flex items-center justify-between">
+              <span className="text-xs text-[var(--text-muted)]">
+                <span className="font-medium text-[var(--accent-hover)]">{selectedPaths.size}</span>
+                {" / "}
+                {results.length} selected
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  className="cursor-pointer text-xs text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
+                  onClick={selectAll}
+                >
+                  Select all
+                </button>
+                <span className="text-[var(--border-strong)]">·</span>
+                <button
+                  type="button"
+                  className="cursor-pointer text-xs text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
+                  onClick={deselectAll}
+                >
+                  Deselect all
+                </button>
+              </div>
+            </div>
+
+            <div className="max-h-64 overflow-y-auto rounded-[var(--radius-md)] border border-[var(--border-subtle)]">
+              {results.map((result) => {
+                const selected = selectedPaths.has(result.path);
+                return (
+                  <label
+                    key={result.path}
+                    className={`flex cursor-pointer items-center gap-3 px-3 py-2 transition-colors hover:bg-[var(--bg-hover)] ${
+                      selected ? "bg-[var(--accent-soft)]" : ""
+                    }`}
+                  >
+                    <span
+                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${
+                        selected
+                          ? "border-[var(--accent)] bg-[var(--accent)] text-white"
+                          : "border-[var(--border-strong)]"
+                      }`}
+                    >
+                      {selected ? <CheckCircle2 className="h-3 w-3" /> : null}
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={selected}
+                      onChange={() => toggleSelect(result.path)}
+                      className="sr-only"
+                    />
+                    <FileCode2 className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
+                    <span className="min-w-0 flex-1 truncate text-sm text-[var(--text-primary)]">
+                      {result.name}
+                    </span>
+                    <span className="max-w-[10rem] shrink-0 truncate font-mono text-[10px] text-[var(--text-muted)]">
+                      {result.path}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
-    </div>
+    </Modal>
   );
 }

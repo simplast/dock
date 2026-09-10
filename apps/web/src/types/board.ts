@@ -1,21 +1,21 @@
 export type EditorType = "cursor" | "vscode" | "finder" | "terminal";
 
+/** A named username/password pair, tagged with an environment attribute. */
+export type Credential = {
+  id: string;
+  env: string;
+  username: string;
+  password: string;
+};
+
 export type CardMetadata = {
   stagingUrl?: string;
   productionUrl?: string;
-  username?: string;
-  password?: string;
-};
-
-export type Lane = {
-  id: string;
-  title: string;
-  order: number;
+  credentials?: Credential[];
 };
 
 export type ProjectCard = {
   id: string;
-  laneId: string;
   order: number;
   name: string;
   path: string;
@@ -25,8 +25,7 @@ export type ProjectCard = {
 };
 
 export type BoardState = {
-  schemaVersion: 4;
-  lanes: Lane[];
+  schemaVersion: 5;
   cards: ProjectCard[];
 };
 
@@ -37,38 +36,32 @@ export type AppSettings = {
 export const BOARD_STORAGE_KEY = "dock:v1:board";
 export const SETTINGS_STORAGE_KEY = "dock:v1:settings";
 
+/** Preset environment attributes for credentials. */
+export const CREDENTIAL_ENV_PRESETS = ["测试环境", "生产环境", "预发布环境"] as const;
+/** Env assigned to credentials migrated from the legacy single username/password fields. */
+export const LEGACY_CREDENTIAL_ENV = "默认";
+
 export function createId(): string {
   return crypto.randomUUID();
 }
 
 export function createDefaultBoard(): BoardState {
   return {
-    schemaVersion: 4,
-    lanes: [
-      {
-        id: createId(),
-        title: "Active",
-        order: 0,
-      },
-    ],
+    schemaVersion: 5,
     cards: [],
   };
 }
 
 export function createDefaultSettings(): AppSettings {
   return {
-    defaultEditor: "cursor",
+    defaultEditor: "vscode",
   };
 }
 
 export function isBoardState(value: unknown): value is BoardState {
   if (!value || typeof value !== "object") return false;
   const board = value as BoardState;
-  return (
-    board.schemaVersion === 4 &&
-    Array.isArray(board.lanes) &&
-    Array.isArray(board.cards)
-  );
+  return board.schemaVersion === 5 && Array.isArray(board.cards);
 }
 
 export function isAppSettings(value: unknown): value is AppSettings {
@@ -93,9 +86,24 @@ export function isAbsolutePath(path: string): boolean {
   return path.startsWith("/");
 }
 
-export function normalizeEditor(value: unknown, fallback: EditorType = "cursor"): EditorType {
-  if (value === "vscode" || value === "finder" || value === "terminal") return value;
+export function normalizeEditor(
+  value: unknown,
+  fallback: EditorType = "vscode"
+): EditorType {
+  if (value === "cursor" || value === "vscode" || value === "finder" || value === "terminal") {
+    return value;
+  }
   return fallback;
+}
+
+export function normalizeCredential(value: unknown): Credential {
+  const item = (value ?? {}) as Record<string, unknown>;
+  return {
+    id: typeof item.id === "string" && item.id ? item.id : createId(),
+    env: typeof item.env === "string" && item.env ? item.env : LEGACY_CREDENTIAL_ENV,
+    username: typeof item.username === "string" ? item.username : "",
+    password: typeof item.password === "string" ? item.password : "",
+  };
 }
 
 export class BoardImportError extends Error {
@@ -105,21 +113,29 @@ export class BoardImportError extends Error {
   }
 }
 
+type LegacyLane = {
+  id: string;
+  title: string;
+  order: number;
+};
+
+type LegacyCard = {
+  id: string;
+  laneId?: string;
+  order: number;
+  name: string;
+  path: string;
+  editor?: string;
+  color?: string;
+  openMode?: string;
+  customCommand?: string;
+  metadata?: Record<string, unknown>;
+};
+
 type LegacyBoard = {
   schemaVersion?: number;
-  lanes: Lane[];
-  cards: Array<{
-    id: string;
-    laneId: string;
-    order: number;
-    name: string;
-    path: string;
-    editor?: string;
-    color?: string;
-    openMode?: string;
-    customCommand?: string;
-    metadata?: CardMetadata;
-  }>;
+  lanes?: LegacyLane[];
+  cards: LegacyCard[];
 };
 
 function isNonEmptyString(value: unknown): value is string {
@@ -140,7 +156,7 @@ function isLegacyEditor(value: unknown): boolean {
   );
 }
 
-function validateLane(lane: unknown, index: number): asserts lane is Lane {
+function validateLane(lane: unknown, index: number): asserts lane is LegacyLane {
   if (!lane || typeof lane !== "object") {
     throw new BoardImportError(`Lane at index ${index} must be an object`);
   }
@@ -166,7 +182,7 @@ function validateCard(card: unknown, index: number, schemaVersion: number): void
   if (!isNonEmptyString(item.id)) {
     throw new BoardImportError(`Card at index ${index} is missing a valid id`);
   }
-  if (!isNonEmptyString(item.laneId)) {
+  if (schemaVersion <= 4 && !isNonEmptyString(item.laneId)) {
     throw new BoardImportError(`Card at index ${index} is missing a valid laneId`);
   }
   if (!isValidOrder(item.order)) {
@@ -183,7 +199,7 @@ function validateCard(card: unknown, index: number, schemaVersion: number): void
     if (item.editor !== "cursor" && item.editor !== "vscode") {
       throw new BoardImportError(`Card at index ${index} has an invalid editor`);
     }
-  } else if (schemaVersion === 3) {
+  } else if (schemaVersion === 3 || schemaVersion === 4) {
     if (
       item.editor !== "cursor" &&
       item.editor !== "vscode" &&
@@ -209,14 +225,51 @@ function validateCard(card: unknown, index: number, schemaVersion: number): void
       if (
         key !== "stagingUrl" &&
         key !== "productionUrl" &&
+        key !== "credentials" &&
         key !== "username" &&
         key !== "password"
       ) {
         throw new BoardImportError(`Card at index ${index} has an unknown metadata field: ${key}`);
       }
+    }
+    for (const key of ["stagingUrl", "productionUrl", "username", "password"] as const) {
       if (meta[key] !== undefined && typeof meta[key] !== "string") {
         throw new BoardImportError(`Card at index ${index} has an invalid metadata.${key}`);
       }
+    }
+
+    if (meta.credentials !== undefined) {
+      if (!Array.isArray(meta.credentials)) {
+        throw new BoardImportError(`Card at index ${index} has an invalid metadata.credentials`);
+      }
+      meta.credentials.forEach((credential, credentialIndex) => {
+        if (!credential || typeof credential !== "object" || Array.isArray(credential)) {
+          throw new BoardImportError(
+            `Card at index ${index} has an invalid credential at index ${credentialIndex}`
+          );
+        }
+        const entry = credential as Record<string, unknown>;
+        if (entry.id !== undefined && typeof entry.id !== "string") {
+          throw new BoardImportError(
+            `Card at index ${index} has an invalid credential id at index ${credentialIndex}`
+          );
+        }
+        if (entry.env !== undefined && typeof entry.env !== "string") {
+          throw new BoardImportError(
+            `Card at index ${index} has an invalid credential env at index ${credentialIndex}`
+          );
+        }
+        if (entry.username !== undefined && typeof entry.username !== "string") {
+          throw new BoardImportError(
+            `Card at index ${index} has an invalid credential username at index ${credentialIndex}`
+          );
+        }
+        if (entry.password !== undefined && typeof entry.password !== "string") {
+          throw new BoardImportError(
+            `Card at index ${index} has an invalid credential password at index ${credentialIndex}`
+          );
+        }
+      });
     }
   }
 }
@@ -227,64 +280,118 @@ export function validateBoardPayload(parsed: unknown): LegacyBoard {
   }
 
   const board = parsed as Record<string, unknown>;
-  if (!Array.isArray(board.lanes)) {
-    throw new BoardImportError("Board data must include a lanes array");
-  }
   if (!Array.isArray(board.cards)) {
     throw new BoardImportError("Board data must include a cards array");
   }
 
   const schemaVersion = board.schemaVersion;
-  if (schemaVersion !== undefined && schemaVersion !== 1 && schemaVersion !== 2 && schemaVersion !== 3 && schemaVersion !== 4) {
-    throw new BoardImportError("Board schemaVersion must be 1, 2, 3, or 4");
+  if (
+    schemaVersion !== undefined &&
+    schemaVersion !== 1 &&
+    schemaVersion !== 2 &&
+    schemaVersion !== 3 &&
+    schemaVersion !== 4 &&
+    schemaVersion !== 5
+  ) {
+    throw new BoardImportError("Board schemaVersion must be between 1 and 5");
   }
 
   const version = schemaVersion ?? 1;
-  board.lanes.forEach((lane, index) => validateLane(lane, index));
+
+  if (version <= 4) {
+    if (!Array.isArray(board.lanes)) {
+      throw new BoardImportError("Board data must include a lanes array");
+    }
+    board.lanes.forEach((lane, index) => validateLane(lane, index));
+  }
+
   board.cards.forEach((card, index) => validateCard(card, index, version));
 
-  const laneIds = new Set(board.lanes.map((lane) => (lane as Lane).id));
-  board.cards.forEach((card, index) => {
-    const laneId = (card as ProjectCard).laneId;
-    if (!laneIds.has(laneId)) {
-      throw new BoardImportError(`Card at index ${index} references an unknown lane`);
-    }
-  });
+  if (version <= 4) {
+    const laneIds = new Set((board.lanes as LegacyLane[]).map((lane) => lane.id));
+    board.cards.forEach((card, index) => {
+      const laneId = (card as LegacyCard).laneId;
+      if (!laneId || !laneIds.has(laneId)) {
+        throw new BoardImportError(`Card at index ${index} references an unknown lane`);
+      }
+    });
+  }
 
   return board as LegacyBoard;
 }
 
+/** Convert legacy metadata (single username/password) into the credentials list. */
+export function migrateCardMetadata(metadata: Record<string, unknown> | undefined): CardMetadata {
+  const meta = metadata ?? {};
+  const result: CardMetadata = {};
+
+  if (typeof meta.stagingUrl === "string" && meta.stagingUrl) {
+    result.stagingUrl = meta.stagingUrl;
+  }
+  if (typeof meta.productionUrl === "string" && meta.productionUrl) {
+    result.productionUrl = meta.productionUrl;
+  }
+
+  if (Array.isArray(meta.credentials)) {
+    const credentials = meta.credentials
+      .map((credential) => normalizeCredential(credential))
+      .filter((credential) => credential.username || credential.password);
+    if (credentials.length > 0) result.credentials = credentials;
+  } else if (typeof meta.username === "string" && meta.username) {
+    result.credentials = [
+      {
+        id: createId(),
+        env: LEGACY_CREDENTIAL_ENV,
+        username: meta.username,
+        password: typeof meta.password === "string" ? meta.password : "",
+      },
+    ];
+  }
+
+  return result;
+}
+
 export function migrateValidatedBoard(
   board: LegacyBoard,
-  fallbackEditor: EditorType = "cursor"
+  fallbackEditor: EditorType = "vscode"
 ): BoardState {
-  if (board.schemaVersion === 4 && isBoardState(board)) {
+  if (board.schemaVersion === 5 && isBoardState(board)) {
     return board;
   }
 
-  return {
-    schemaVersion: 4,
-    lanes: board.lanes,
-    cards: board.cards.map((card) => ({
+  const lanes: LegacyLane[] = Array.isArray(board.lanes) ? board.lanes : [];
+  const laneOrder = new Map(lanes.map((lane) => [lane.id, lane.order]));
+
+  const cards = board.cards
+    .slice()
+    .sort((a, b) => {
+      const laneDelta = (laneOrder.get(a.laneId ?? "") ?? 0) - (laneOrder.get(b.laneId ?? "") ?? 0);
+      if (laneDelta !== 0) return laneDelta;
+      return a.order - b.order;
+    })
+    .map((card, index) => ({
       id: card.id,
-      laneId: card.laneId,
-      order: card.order,
+      order: index,
       name: card.name,
       path: card.path,
       editor: normalizeEditor(card.editor, fallbackEditor),
       color: card.color,
-      metadata: card.metadata ?? {},
-    })),
+      metadata: migrateCardMetadata(card.metadata),
+    }));
+
+  return {
+    schemaVersion: 5,
+    cards,
   };
 }
 
-export function migrateBoard(raw: unknown, fallbackEditor: EditorType = "cursor"): BoardState {
+export function migrateBoard(raw: unknown, fallbackEditor: EditorType = "vscode"): BoardState {
   if (!raw || typeof raw !== "object") {
     return createDefaultBoard();
   }
 
   const board = raw as LegacyBoard;
-  if (!Array.isArray(board.lanes) || !Array.isArray(board.cards)) {
+  if (!Array.isArray(board.cards)) {
     return createDefaultBoard();
   }
 

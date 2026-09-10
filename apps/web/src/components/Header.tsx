@@ -1,71 +1,89 @@
 import { useState } from "react";
+import { Settings, ScanLine, Plus, Command } from "lucide-react";
 import { SettingsPanel } from "./SettingsPanel";
 import { ScanModal } from "./ScanModal";
-import { useBoard } from "../context/BoardContext";
+import { CommandPalette } from "./CommandPalette";
+import { useUiActions } from "../context/UiActionsContext";
+import { useKeyboardShortcut } from "../lib/useKeyboardShortcut";
 
 export function Header() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
-  const { sortedLanes } = useBoard();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const { openAddCard } = useUiActions();
+
+  useKeyboardShortcut({ key: "k", meta: true }, () => setPaletteOpen((v) => !v));
+  useKeyboardShortcut({ key: "n", meta: true }, () => openAddCard());
 
   return (
     <>
-      <header className="border-b border-[var(--color-border)]">
-        <div className="mx-auto flex max-w-[1600px] items-center justify-between px-6 py-3">
-          <h1 className="text-lg font-semibold tracking-tight">Dock</h1>
+      <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] glass">
+        <div className="mx-auto flex h-[var(--header-h)] max-w-[var(--max-w)] items-center justify-between px-6">
+          {/* Brand */}
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] bg-gradient-to-br from-[var(--accent)] to-[var(--accent-active)] shadow-[var(--shadow-glow)]">
+              <span className="text-xs font-bold text-white">D</span>
+            </div>
+            <h1 className="text-sm font-semibold tracking-tight text-[var(--text-primary)]">
+              Dock
+            </h1>
+            <span className="hidden rounded-full border border-[var(--border-subtle)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-muted)] sm:inline">
+              launch board
+            </span>
+          </div>
 
-          <div className="flex items-center gap-2">
+          {/* Actions */}
+          <div className="flex items-center gap-1">
             <button
               type="button"
-              className="flex h-11 items-center gap-1.5 rounded-md px-3 text-sm text-[var(--color-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
+              className="hidden h-9 cursor-pointer items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface-2)]/60 px-3 text-xs font-medium text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] focus-ring md:inline-flex"
+              onClick={() => setPaletteOpen(true)}
+              aria-label="Open command palette"
+            >
+              <Command className="h-3.5 w-3.5" />
+              <span>Search</span>
+              <kbd className="ml-1 rounded border border-[var(--border-default)] bg-[var(--bg-surface-2)] px-1 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+                ⌘K
+              </kbd>
+            </button>
+            <button
+              type="button"
+              className="hidden h-9 cursor-pointer items-center gap-2 rounded-[var(--radius-md)] px-3 text-xs font-medium text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] focus-ring sm:inline-flex"
               onClick={() => setScanOpen(true)}
               aria-label="Scan projects"
             >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="h-4 w-4"
-                aria-hidden="true"
-              >
-                <circle cx="11" cy="11" r="8" />
-                <path d="m21 21-4.3-4.3" />
-              </svg>
+              <ScanLine className="h-4 w-4" />
               Scan
             </button>
             <button
               type="button"
-              className="flex h-11 w-11 items-center justify-center rounded-md text-[var(--color-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
+              className="flex h-9 cursor-pointer items-center gap-2 rounded-[var(--radius-md)] bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--on-accent)] transition-colors hover:bg-[var(--accent-hover)] focus-ring"
+              onClick={() => openAddCard()}
+              aria-label="Add project"
+            >
+              <Plus className="h-4 w-4" />
+              <span className="hidden sm:inline">New</span>
+            </button>
+            <div className="mx-1 h-5 w-px bg-[var(--border-subtle)]" />
+            <button
+              type="button"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-[var(--radius-md)] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] focus-ring"
               onClick={() => setSettingsOpen(true)}
               aria-label="Settings"
             >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="h-5 w-5"
-                aria-hidden="true"
-              >
-                <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" />
-                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
-              </svg>
+              <Settings className="h-4 w-4" />
             </button>
           </div>
         </div>
       </header>
       <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} />
-      <ScanModal
-        open={scanOpen}
-        onClose={() => setScanOpen(false)}
-        defaultLaneId={sortedLanes[0]?.id}
+      <ScanModal open={scanOpen} onClose={() => setScanOpen(false)} />
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        onAddProject={() => openAddCard()}
+        onScan={() => setScanOpen(true)}
+        onOpenSettings={() => setSettingsOpen(true)}
       />
     </>
   );
