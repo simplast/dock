@@ -2,7 +2,9 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -24,17 +26,39 @@ type ToastContextValue = {
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
+const AUTO_DISMISS_MS = 4000;
+
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<ToastState>(null);
+  const timerRef = useRef<number | null>(null);
 
-  const show = useCallback((message: string, kind: ToastKind) => {
-    setToast({ message, kind });
-    window.setTimeout(() => setToast(null), 4000);
+  const clearTimer = useCallback(() => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
   }, []);
+
+  const show = useCallback(
+    (message: string, kind: ToastKind) => {
+      clearTimer();
+      setToast({ message, kind });
+      timerRef.current = window.setTimeout(() => {
+        setToast(null);
+        timerRef.current = null;
+      }, AUTO_DISMISS_MS);
+    },
+    [clearTimer]
+  );
 
   const showError = useCallback((message: string) => show(message, "error"), [show]);
   const showInfo = useCallback((message: string) => show(message, "info"), [show]);
-  const clear = useCallback(() => setToast(null), []);
+  const clear = useCallback(() => {
+    clearTimer();
+    setToast(null);
+  }, [clearTimer]);
+
+  useEffect(() => () => clearTimer(), [clearTimer]);
 
   const value = useMemo(
     () => ({
